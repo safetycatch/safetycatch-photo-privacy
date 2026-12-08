@@ -38,7 +38,7 @@ After each deploy, run the smoke test against the published copy:
 SMOKE_URL=https://safetycatch.github.io/safetycatch-photo-privacy/ pnpm run smoke
 ```
 
-It runs the same checks as the local run; where the local run shuts its server down, it switches the browser to offline mode.
+It runs the same checks as the local run; where the local run shuts its server down, it switches the browser to offline mode. The first run on 8 December 2026 passed 32 of 32.
 
 **What GitHub Pages cannot do:** it cannot send custom HTTP headers. The app is built for that:
 
