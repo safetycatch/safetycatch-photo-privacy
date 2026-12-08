@@ -11,6 +11,12 @@
 // and verifies; no request ever leaves the app's origin; there are no CSP
 // violations or errors; and the browser and its temporary profile are gone
 // afterwards (see scripts/browser.ts).
+//
+// Set SMOKE_URL=<address of the app's folder> to test a deployed copy instead
+// of dist/app (for example https://safetycatch.github.io/safetycatch-photo-privacy/).
+// The browser is then switched to offline mode where the local run shuts its
+// server down. Run it only against a site you may test: it uses the site like a
+// visitor would, and downloads the two add-ons (about 24 MB) once.
 
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -88,8 +94,10 @@ async function main(): Promise<void> {
     writeFileSync(files.rotated, buildJpeg({ width: 64, height: 48, meta: [app1Exif(richExif({ orientation: 6, thumbnail: buildJpeg({ width: 8, height: 8 }) })), app1Xmp(richXmp())] }));
     writeFileSync(files.credentials, buildJpeg({ width: 64, height: 48, meta: app11Jumbf(c2paStore({ signer: { O: 'Example News Org' } })) }));
 
-    server = await startServer(path.join(ROOT, 'dist', 'app'), 0, '127.0.0.1');
-    const appUrl = server.url.replace('localhost', '127.0.0.1');
+    const remote = process.env['SMOKE_URL'];
+    if (!remote) server = await startServer(path.join(ROOT, 'dist', 'app'), 0, '127.0.0.1');
+    const appUrl = remote ? (remote.endsWith('/') ? remote : `${remote}/`) : (server?.url ?? '').replace('localhost', '127.0.0.1');
+    if (remote) console.log(`Testing the deployed app at ${appUrl}`);
     const origin = new URL(appUrl).origin;
     const cdp = await Cdp.connect(browser.wsUrl);
     conn = cdp;
@@ -184,11 +192,24 @@ async function main(): Promise<void> {
     check('add-ons are stored in their own caches after first use', want.every((w) => addOns.some((e) => e.endsWith(w))), `${addOns.length} add-on files`);
 
     // 3. Shut the server down: from now on the app must work fully offline.
-    await server.close();
-    server = null;
+    if (server) {
+      await server.close();
+      server = null;
+    } else {
+      // A deployed site cannot be shut down: switch the page and the app's
+      // service worker to offline mode instead.
+      const offline = { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 };
+      await s('Network.emulateNetworkConditions', offline);
+      const { targetInfos } = (await cdp.send('Target.getTargets')) as unknown as { targetInfos: { targetId: string; type: string; url: string }[] };
+      for (const t of targetInfos.filter((i) => i.type === 'service_worker' && i.url.startsWith(appUrl))) {
+        const { sessionId: id } = (await cdp.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })) as { sessionId: string };
+        await cdp.send('Network.enable', {}, id);
+        await cdp.send('Network.emulateNetworkConditions', offline, id);
+      }
+    }
     const offlineFrom = cdp.events.length;
     await load(() => s('Page.reload', { ignoreCache: false }));
-    check('works offline after the server is gone', await waitFor(`document.querySelector('h1')?.textContent === 'SafetyCatch Photo'`, 15000));
+    check(remote ? 'works offline (browser switched to offline mode)' : 'works offline after the server is gone', await waitFor(`document.querySelector('h1')?.textContent === 'SafetyCatch Photo'`, 15000));
     check('page is controlled by the service worker', await evaluate<boolean>(`Boolean(navigator.serviceWorker.controller)`));
     await watchNotices();
 

@@ -384,10 +384,11 @@ Network use: none. Files never leave your computer.`,
 
 export const appText = {
   title: APP_NAME,
-  shortName: 'AG Photo',
+  shortName: 'Photo privacy',
   tagline: 'See what your photos reveal. Clean them before you share.',
   skipLink: 'Skip to content',
   photosLabel: 'Your photos',
+  framed: 'SafetyCatch Photo does not run inside another page. Open it in its own tab.',
   noscript: 'This app needs JavaScript to read photos on your device. Nothing is uploaded.',
   privacyNote: 'Your photos stay on this device. Nothing is uploaded.',
   pickTitle: 'Pick photos',

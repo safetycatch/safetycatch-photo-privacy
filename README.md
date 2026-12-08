@@ -14,7 +14,10 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.1.0, first public version. Network use: **none**.
+> Status: 0.1.1, test version. Network use: **none**.
+>
+> **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
+> (open it on a phone or computer; your photos stay on your device).
 
 ## Who it is for
 
@@ -96,7 +99,8 @@ pnpm run serve          # serves dist/app at http://localhost:8080
 ```
 
 Open <http://localhost:8080> in a browser. To host it, upload the contents of
-`dist/app/` to any static web host with HTTPS. `dist/app/_headers` sets the
+`dist/app/` to any static web host with HTTPS ([docs/DEPLOY.md](docs/DEPLOY.md)
+says what the host must do and how the published copy is made). `dist/app/_headers` sets the
 security headers (Content-Security-Policy etc.) on hosts that read that file
 (Netlify, Cloudflare Pages); on other hosts, copy those headers into the host's
 settings. The same policy is also in the page's `<meta>` tag.

@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Added
+
+- The app is published at <https://safetycatch.github.io/safetycatch-photo-privacy/>
+  (GitHub Pages). The workflow `Deploy to GitHub Pages` builds, checks and
+  publishes `dist/app`; it runs only when started by hand. See
+  `docs/DEPLOY.md`.
+- The app refuses to run inside a frame of another page. GitHub Pages cannot
+  send the `frame-ancestors` header, so the app checks this itself.
+- `SMOKE_URL=<address> pnpm run smoke` runs the browser smoke test against a
+  deployed copy; the browser is switched to offline mode where the local run
+  shuts its server down.
+
+### Fixed
+
+- The home-screen name was still "AG Photo" from before the rename. It is
+  now "Photo privacy".
+
 ### Changed
 
 - The app no longer downloads the face finder (about 15 MB) and the Content

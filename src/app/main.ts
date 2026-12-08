@@ -87,6 +87,15 @@ function registerServiceWorker(): void {
 }
 
 function boot(): void {
+  // Never run inside a frame of another page: that page could cover the screen
+  // and trick someone into picking or sharing a photo. Hosts that support
+  // headers also send frame-ancestors 'none'; this check covers hosts that
+  // cannot (GitHub Pages).
+  if (globalThis.top !== globalThis.self) {
+    const main = document.getElementById('main');
+    if (main) main.textContent = appText.framed;
+    return;
+  }
   const version = document.getElementById('version');
   if (version) version.textContent = fmt(appText.versionLabel, { version: VERSION });
   setUpPicker();
