@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+### Added
+
+- **Videos (MOV and MP4).** The app and the command line now check `.mov`,
+  `.mp4`, `.m4v` and `.3gp` files and show where the video was recorded
+  (QuickTime `©xyz`, `com.apple.quicktime.location.ISO6709`, 3GPP `loci`),
+  the phone make and model, dates, other text and app data, and XMP. Cleaning
+  renames each `udta`, `meta` and XMP box to `free` and fills it with
+  zeros, so the video is not re-compressed, its picture and sound bytes are
+  unchanged, and the file keeps its size. The copy is then read back and
+  checked. A damaged or incomplete file is refused rather than half cleaned.
+- Location tracks (GoPro `gpmd`, `camm`, Apple timed-location `mebx`) are
+  reported as high risk. They cannot be removed without changing the video, so
+  cleaning says so and the check fails.
+- The browser smoke test now also picks a synthetic phone video, checks the
+  location is shown, cleans it and verifies the copy.
+
+### Changed
+
+- Folders: video files are no longer listed as "Not checked"; they are
+  checked like photos. The file picker in the app accepts videos.
+
+Tested with videos built from the format specifications, not yet with a wide
+set of real phone videos.
+
 ## [0.1.2] - 2026-12-10
 
 ### Fixed

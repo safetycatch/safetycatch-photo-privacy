@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.1.2, test version. Network use: **none**.
+> Status: 0.2.0, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).
@@ -47,6 +47,41 @@ A photo file holds more than the picture. Phones and cameras quietly add:
 
 The app shows each of these in plain language with a severity
 (`safe`, `low`, `medium`, `high`, `critical`), always as a word, never only as a color.
+
+## Videos (MOV and MP4)
+
+Phones also store details beside the video itself: where it was recorded, which
+phone, when, and the app used. Since 0.2.0 the app and the command line can
+check **MOV and MP4 videos** (also `.m4v` and `.3gp`; the video half of a Live
+Photo is a MOV) and remove these details:
+
+- the place (QuickTime `©xyz` and `com.apple.quicktime.location.ISO6709`, the
+  3GPP `loci` box), the phone make and model, dates, titles, comments and app
+  data (the `udta` and `meta` boxes), and editing details stored as XMP;
+- **without re-compressing the video**: each of those boxes is renamed to
+  `free` (a box every player skips) and filled with zeros. The picture and
+  sound bytes are not touched, and the file keeps its exact size;
+- then the copy is read back and checked, as with photos.
+
+What it does not do:
+
+- **Location tracks.** Some action cameras, dash cams and phones record the
+  location as a track inside the video (GoPro `gpmd`, the Google `camm`
+  camera-motion track, Apple timed-location metadata). Removing a track would
+  change the video, so the app says so and the check fails. Share a screen
+  recording or an export without location instead.
+- **Basic recording time.** The movie and track headers keep the recording
+  time, because players need those headers.
+- **What is in the picture or sound**, and data some devices write inside the
+  video stream or as subtitle tracks (for example some drones). These are not
+  detected.
+- Videos are not shown in the app (its security policy allows no media), and
+  faces in videos cannot be covered.
+
+This was tested with videos we built following the QuickTime File Format and
+ISO/IEC 14496-12 layouts, in unit tests and in a real browser, not yet with a
+wide set of real phone videos. If a video is not cleaned as you expect, please
+open an issue (without attaching a private video).
 
 ## Using the app
 
@@ -135,10 +170,13 @@ Exit codes: `0` success, `1` some files failed (unreadable, could not be
 cleaned, or not clean), `2` usage error. Folders are scanned for `.jpg .jpeg
 .jpe .jfif .png .webp .heic .heif .avif`; symbolic links inside folders are not
 followed. The file type is always detected from the content, never from the name.
+Videos (`.mov .mp4 .m4v .3gp`) are picked up too; a cleaned video keeps its
+extension (`clip.clean.mov`, or `video-001.mov` with `--rename`).
 
 Supported: **JPEG, PNG, WebP** (inspect, strip, verify) and **HEIC/AVIF**
 (inspect only: removing their metadata needs conversion, which the app can do;
-the CLI says so clearly and exits with `1`).
+the CLI says so clearly and exits with `1`), and **MOV/MP4 videos** (inspect,
+strip, verify; see [Videos](#videos-mov-and-mp4)).
 
 ### The rotation ("orientation") choice
 
@@ -237,7 +275,8 @@ Please read these; they matter.
   `verify` fails on anything it does not recognize), but a picture can still
   hide data inside its pixels (for example invisible watermarks or
   steganography). Lossless cleaning does not change pixels.
-- **Other formats** (GIF, TIFF, RAW, video) are not supported yet.
+- **Other formats** (GIF, TIFF, RAW) are not supported yet. Videos: see
+  [Videos](#videos-mov-and-mp4) for what is and is not removed.
 - Re-encoded photos (after covering parts) lose some quality and any wide-gamut
   color; lossless cleaning drops the color profile unless you keep it.
 - Pixelation, even with noise, leaves blurry color blocks. Use solid boxes for

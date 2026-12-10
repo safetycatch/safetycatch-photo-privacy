@@ -12,11 +12,12 @@ import { CLI_NAME, c2paText, cliText, fmt, stripText } from '../lib/messages.ts'
 import { UnsupportedFormatError, strip } from '../lib/strip.ts';
 import type { ImageFormat, InspectReport, StripResult, VerifyResult } from '../lib/types.ts';
 import { verify } from '../lib/verify.ts';
+import { detectVideo, inspectVideo, stripVideo, verifyVideo } from '../lib/video.ts';
 import { VERSION } from '../version.ts';
 import { UsageError, parseArgs, type CliOptions } from './args.ts';
 import { loadC2paWasm } from './c2pa-node.ts';
 import { expandPaths, type InputFile } from './files.ts';
-import { jsonReplacer, renderInspect, renderStrip, renderVerify, safe } from './render.ts';
+import { jsonReplacer, renderInspect, renderStrip, renderVerify, renderVideoInspect, renderVideoStrip, renderVideoVerify, safe } from './render.ts';
 
 export interface Io {
   out(text: string): void;
@@ -60,7 +61,7 @@ export function outputPath(f: InputFile, format: ImageFormat, opts: Pick<CliOpti
 
 async function inspectFiles(files: InputFile[], opts: CliOptions, io: Io, failedSoFar: number): Promise<number> {
   let failed = failedSoFar;
-  const results: { path: string; report?: InspectReport; contentCredentialsCheck?: C2paValidation | null; error?: string }[] = [];
+  const results: { path: string; report?: InspectReport; video?: ReturnType<typeof inspectVideo>; contentCredentialsCheck?: C2paValidation | null; error?: string }[] = [];
   for (const f of files) {
     let bytes: Uint8Array;
     try {
@@ -69,6 +70,13 @@ async function inspectFiles(files: InputFile[], opts: CliOptions, io: Io, failed
       failed++;
       io.err(fmt(cliText.readFailed, { path: safe(f.path), reason: errorMessage(e) }));
       results.push({ path: f.path, error: errorMessage(e) });
+      continue;
+    }
+    const video = inspectVideo(bytes);
+    if (video !== null) {
+      if (!video.complete) failed++;
+      if (opts.json) results.push({ path: f.path, video });
+      else io.out(`${renderVideoInspect(f.path, bytes.length, video)}\n`);
       continue;
     }
     const report = await inspect(bytes);
@@ -94,7 +102,7 @@ async function stripFiles(files: InputFile[], opts: CliOptions, io: Io, failedSo
   let failed = failedSoFar;
   let ok = 0;
   let index = 0;
-  const results: { path: string; output?: string; removed?: StripResult['removed']; notes?: string[]; verify?: VerifyResult; error?: string }[] = [];
+  const results: { path: string; output?: string; removed?: StripResult['removed']; removedVideo?: ReturnType<typeof stripVideo>['removed']; notes?: string[]; verify?: VerifyResult; verifyVideo?: ReturnType<typeof verifyVideo>; error?: string }[] = [];
   const fail = (f: InputFile, message: string): void => {
     failed++;
     io.err(message);
@@ -106,6 +114,40 @@ async function stripFiles(files: InputFile[], opts: CliOptions, io: Io, failedSo
       bytes = await readBytes(f.path);
     } catch (e) {
       fail(f, fmt(cliText.readFailed, { path: safe(f.path), reason: errorMessage(e) }));
+      continue;
+    }
+    if (detectVideo(bytes) !== null) {
+      let vr: ReturnType<typeof stripVideo>;
+      try {
+        vr = stripVideo(bytes);
+      } catch (e) {
+        fail(f, `${safe(f.path)}: ${e instanceof ParseError ? fmt(stripText.damaged, { reason: e.message }) : errorMessage(e)}`);
+        continue;
+      }
+      index++;
+      const ext = path.extname(f.path) || `.${vr.format}`;
+      const out = opts.rename
+        ? path.join(opts.outDir ?? path.dirname(f.path), `video-${String(index).padStart(3, '0')}${ext.toLowerCase()}`)
+        : opts.outDir
+          ? path.join(opts.outDir, f.relative)
+          : `${f.path.slice(0, f.path.length - path.extname(f.path).length)}.clean${ext}`;
+      if (path.resolve(out) === path.resolve(f.path)) {
+        fail(f, fmt(cliText.sameAsInput, { path: safe(f.path) }));
+        continue;
+      }
+      try {
+        await mkdir(path.dirname(out), { recursive: true });
+        await writeFile(out, vr.bytes, { flag: opts.force ? 'w' : 'wx' });
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        fail(f, code === 'EEXIST' ? fmt(cliText.exists, { path: safe(out) }) : fmt(cliText.writeFailed, { path: safe(out), reason: errorMessage(e) }));
+        continue;
+      }
+      const vv = verifyVideo(await readBytes(out));
+      if (vv.ok) ok++;
+      else failed++;
+      if (opts.json) results.push({ path: f.path, output: out, removedVideo: vr.removed, verifyVideo: vv });
+      else io.out(`${renderVideoStrip(out, vr, vv)}\n`);
       continue;
     }
     let result: StripResult;
@@ -146,7 +188,7 @@ async function stripFiles(files: InputFile[], opts: CliOptions, io: Io, failedSo
 async function verifyFiles(files: InputFile[], opts: CliOptions, io: Io, failedSoFar: number): Promise<number> {
   let failed = failedSoFar;
   let ok = 0;
-  const results: { path: string; ok: boolean; result?: VerifyResult; error?: string }[] = [];
+  const results: { path: string; ok: boolean; result?: VerifyResult; video?: ReturnType<typeof verifyVideo>; error?: string }[] = [];
   for (const f of files) {
     let bytes: Uint8Array;
     try {
@@ -155,6 +197,14 @@ async function verifyFiles(files: InputFile[], opts: CliOptions, io: Io, failedS
       failed++;
       io.err(fmt(cliText.readFailed, { path: safe(f.path), reason: errorMessage(e) }));
       results.push({ path: f.path, ok: false, error: errorMessage(e) });
+      continue;
+    }
+    if (detectVideo(bytes) !== null) {
+      const vv = verifyVideo(bytes);
+      if (vv.ok) ok++;
+      else failed++;
+      if (opts.json) results.push({ path: f.path, ok: vv.ok, video: vv });
+      else io.out(renderVideoVerify(f.path, vv));
       continue;
     }
     const v = verify(bytes, { allowIcc: opts.allowIcc });

@@ -3,16 +3,16 @@
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.webp', '.heic', '.heif', '.avif']);
+const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.webp', '.heic', '.heif', '.avif', '.mov', '.mp4', '.m4v', '.3gp']);
 
 /**
- * Photo and video types this tool cannot read yet but that can hold location data
- * (JPEG XL, raw camera files and ProRAW DNG, TIFF, GIF, the video half of Live Photos and
- * Motion Photos). Inside folders they are reported instead of being skipped silently, so a
+ * Photo types this tool cannot read yet but that can hold location data
+ * (JPEG XL, raw camera files and ProRAW DNG, TIFF, GIF, Photoshop). Videos (MOV, MP4, M4V,
+ * 3GP) are read since 0.2.0. Inside folders they are reported instead of being skipped silently, so a
  * folder check never looks clean while such files are in it.
  */
 const UNSUPPORTED_EXTENSIONS: ReadonlySet<string> = new Set([
-  '.jxl', '.dng', '.tif', '.tiff', '.gif', '.mov', '.mp4', '.m4v', '.3gp', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.psd',
+  '.jxl', '.dng', '.tif', '.tiff', '.gif', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.psd',
 ]);
 
 export interface InputFile {

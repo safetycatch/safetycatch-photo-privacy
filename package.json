@@ -1,6 +1,6 @@
 {
   "name": "safetycatch-photo-privacy",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "SafetyCatch Photo: see what your photos reveal, remove hidden information, and hide faces before sharing. Works offline.",
   "license": "Apache-2.0",
   "private": true,

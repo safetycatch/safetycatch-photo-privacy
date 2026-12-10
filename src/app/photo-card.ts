@@ -5,11 +5,12 @@ import { signerDisplayName } from '../lib/c2pa.ts';
 import { validateWithWasm, type C2paValidation } from '../lib/c2pa-validation.ts';
 import { EXTENSIONS, MIME_TYPES } from '../lib/format.ts';
 import { inspect } from '../lib/inspect.ts';
-import { appText, c2paText, fmt, nothingFoundNote, riskSummaries, severityLabels, verifyText } from '../lib/messages.ts';
+import { appText, c2paText, fmt, nothingFoundNote, riskSummaries, severityLabels, verifyText, videoText } from '../lib/messages.ts';
 import { strip } from '../lib/strip.ts';
 import { describeEmbedded, formatBytes } from '../lib/text.ts';
 import type { EmbeddedImage, Finding, ImageFormat, InspectReport, Severity } from '../lib/types.ts';
 import { verify } from '../lib/verify.ts';
+import { inspectVideo, stripVideo, verifyVideo, type VideoItem, type VideoReport } from '../lib/video.ts';
 import { addOnMegabytes } from './addons.ts';
 import { c2paNeedsDownload, loadC2pa } from './c2pa-browser.ts';
 import { announce, clear, h, uid } from './dom.ts';
@@ -89,6 +90,8 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
   let report: InspectReport;
   try {
     bytes = new Uint8Array(await file.arrayBuffer());
+    const video = inspectVideo(bytes);
+    if (video !== null) return videoCard(file, bytes, video, card, title, removeBtn, urls, opts);
     report = await inspect(bytes);
   } catch {
     card.append(h('header', { class: 'card-head' }, h('div', {}, title, h('p', { class: 'error', text: appText.readFailed })), removeBtn));
@@ -265,11 +268,99 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
   return card;
 }
 
-function showResult(result: HTMLElement, file: File, note: string, ok: boolean, problems: string[], notes: string[], urls: string[]): void {
+function videoItemText(i: VideoItem): string {
+  return i.value ? `${videoText.kinds[i.kind]}: ${i.value}` : videoText.kinds[i.kind];
+}
+
+/** Videos: no preview (the page allows no media), only the details stored beside the video. */
+function videoCard(
+  file: File,
+  bytes: Uint8Array,
+  r: VideoReport,
+  card: HTMLElement,
+  title: HTMLElement,
+  removeBtn: HTMLElement,
+  urls: string[],
+  opts: PhotoCardOptions,
+): HTMLElement {
+  title.textContent = fmt(videoText.heading, { index: opts.index });
+  const level: Severity = r.location !== null || r.locationTrack ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
+  const summary = level === 'high' ? videoText.riskHigh : r.items.length > 0 ? videoText.riskMedium : videoText.riskNone;
+  const ext = r.format === 'mov' ? 'mov' : 'mp4';
+  card.append(
+    h(
+      'header',
+      { class: 'card-head' },
+      h('div', { class: 'thumb placeholder', 'aria-hidden': 'true', text: r.format.toUpperCase() }),
+      h(
+        'div',
+        { class: 'card-title' },
+        title,
+        h('p', { class: 'file-meta', text: [file.name, r.format.toUpperCase(), formatBytes(file.size)].join(' · ') }),
+        h('p', { class: `risk sev-${level}` }, severityBadge(level), ' ', summary),
+      ),
+      removeBtn,
+    ),
+  );
+
+  const reveals = h('section', { class: 'reveals' }, h('h3', { text: videoText.revealsHeading }));
+  const ul = h('ul', { class: 'findings' });
+  if (r.location !== null) {
+    const where = `${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)}`;
+    ul.append(h('li', { class: 'finding sev-high' }, h('div', { class: 'finding-head' }, severityBadge('high'), h('strong', { class: 'finding-title', text: `${videoText.kinds.location}: ${where}` }))));
+  }
+  for (const i of r.items) {
+    if (i.kind === 'location') continue;
+    const sev: Severity = i.kind === 'location-track' ? 'high' : i.kind === 'xmp' || i.kind === 'device' ? 'medium' : 'low';
+    ul.append(h('li', { class: `finding sev-${sev}` }, h('div', { class: 'finding-head' }, severityBadge(sev), h('strong', { class: 'finding-title', text: videoItemText(i) }))));
+  }
+  if (ul.childElementCount > 0) reveals.append(ul);
+  else reveals.append(h('p', { text: videoText.riskNone }));
+  if (r.locationTrack) reveals.append(h('p', { class: 'note', text: videoText.locationTrackNote }));
+  if (!r.complete) reveals.append(h('p', { class: 'error', text: videoText.incomplete }));
+  card.append(reveals);
+
+  const neutral = h('input', { type: 'checkbox', checked: true });
+  const prepare = h('button', { type: 'button', class: 'button primary', text: appText.prepare, disabled: !r.complete });
+  const result = h('section', { class: 'result', hidden: true, 'aria-live': 'polite' });
+  card.append(
+    h(
+      'section',
+      { class: 'actions' },
+      h('h3', { text: appText.actionsHeading }),
+      h('p', { class: 'fixed-action' }, h('span', { 'aria-hidden': 'true', text: '✓ ' }), h('strong', { text: appText.actionRemove })),
+      h('p', { class: 'help', text: videoText.removeNote }),
+      h('label', { class: 'check' }, neutral, ` ${appText.actionNeutralName}`),
+      prepare,
+    ),
+    result,
+  );
+  prepare.addEventListener('click', () => {
+    prepare.disabled = true;
+    announce(appText.preparing);
+    try {
+      const s = stripVideo(bytes);
+      const v = verifyVideo(s.bytes);
+      const name = neutral.checked ? `video-${opts.index}.${ext}` : `${safeBaseName(file.name)}-clean.${ext}`;
+      const outFile = new File([new Uint8Array(s.bytes)], name, { type: r.format === 'mov' ? 'video/quicktime' : 'video/mp4' });
+      const notes: string[] = [videoText.datesNote];
+      if (s.locationTrack) notes.push(videoText.locationTrackNote);
+      showResult(result, outFile, videoText.cleaned, v.ok, v.remaining.map(videoItemText), notes, urls, false);
+      announce(v.ok ? verifyText.ok : verifyText.failed);
+    } catch (e) {
+      clear(result);
+      result.hidden = false;
+      result.append(h('p', { class: 'error', text: e instanceof Error && e.message ? e.message : appText.readFailed }));
+    } finally {
+      prepare.disabled = false;
+    }
+  });
+  return card;
+}
+
+function showResult(result: HTMLElement, file: File, note: string, ok: boolean, problems: string[], notes: string[], urls: string[], image = true): void {
   clear(result);
   result.hidden = false;
-  const url = URL.createObjectURL(file);
-  urls.push(url);
   const status = h('div', { class: `verify ${ok ? 'ok' : 'fail'}` }, h('p', {}, h('strong', { text: ok ? verifyText.ok : verifyText.failed })));
   for (const p of problems) status.append(h('p', { text: p }));
   for (const n of notes) status.append(h('p', { class: 'help', text: n }));
@@ -296,10 +387,16 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
     : null;
   result.append(
     h('h3', { text: appText.resultHeading }),
-    h('img', { class: 'result-image', src: url, alt: appText.resultHeading }),
+    ...(image ? [resultImage(file, urls)] : []),
     h('p', { class: 'file-meta', text: `${file.name} · ${formatBytes(file.size)}` }),
     h('p', { text: note }),
     status,
     h('div', { class: 'toolbar' }, saveBtn, shareBtn),
   );
+}
+
+function resultImage(file: File, urls: string[]): HTMLElement {
+  const url = URL.createObjectURL(file);
+  urls.push(url);
+  return h('img', { class: 'result-image', src: url, alt: appText.resultHeading });
 }

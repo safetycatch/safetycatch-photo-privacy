@@ -6,6 +6,8 @@ import { signerDisplayName } from '../lib/c2pa.ts';
 import { CLI_NAME, c2paText, cliText, fmt, kindShortLabels, nothingFoundNote, riskSummaries, severityLabels, verifyText } from '../lib/messages.ts';
 import { formatBytes } from '../lib/text.ts';
 import type { InspectReport, StripResult, VerifyResult } from '../lib/types.ts';
+import { videoText } from '../lib/messages.ts';
+import type { VideoItem, VideoReport, VideoStripResult, VideoVerifyResult } from '../lib/video.ts';
 
 const WIDTH = 78;
 
@@ -84,6 +86,40 @@ export function renderVerify(filePath: string, v: VerifyResult): string {
   const out = [fmt(v.ok ? cliText.verifyPassed : cliText.verifyFailed, { path: safe(filePath) })];
   for (const p of v.problems) out.push(...wrap(p.message, '      '));
   for (const n of v.notes) out.push(...wrap(n, '      '));
+  return out.join('\n');
+}
+
+const videoItemLine = (i: VideoItem): string => `${videoText.kinds[i.kind]}${i.value === undefined ? '' : `: ${safe(i.value)}`} (${safe(i.where)})`;
+
+export function renderVideoInspect(filePath: string, size: number, r: VideoReport): string {
+  const out: string[] = [fmt(cliText.fileHeader, { path: safe(filePath), format: r.format.toUpperCase(), size: formatBytes(size) })];
+  const level = r.location !== null || r.locationTrack ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
+  const summary = level === 'high' ? videoText.riskHigh : r.items.length > 0 ? videoText.riskMedium : videoText.riskNone;
+  out.push(`  ${fmt(cliText.riskLine, { label: severityLabels[level], summary })}`);
+  if (r.location !== null) out.push(`  [${severityLabels.high.toUpperCase()}]     ${videoText.kinds.location}: ${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)}`);
+  for (const i of r.items) out.push(...wrap(videoItemLine(i), '    '));
+  if (r.locationTrack) out.push(...wrap(videoText.locationTrackNote, '  '));
+  if (!r.complete) out.push(...wrap(videoText.incomplete, '  '));
+  if (r.items.some((i) => i.kind !== 'location-track')) out.push(`  ${fmt(cliText.previewsHint, { cli: CLI_NAME })}`);
+  return out.join('\n');
+}
+
+export function renderVideoStrip(output: string, r: VideoStripResult, v: VideoVerifyResult): string {
+  const out: string[] = [fmt(cliText.saved, { path: safe(output) })];
+  if (r.removed.length === 0) out.push(`  ${cliText.nothingRemoved}`);
+  else out.push(...wrap(fmt(cliText.removedList, { items: [...new Set(r.removed.map((i) => videoText.kinds[i.kind]))].join(', ') }), '  '));
+  out.push(...wrap(videoText.cleaned, '  '));
+  out.push(...wrap(videoText.datesNote, '  '));
+  if (r.locationTrack) out.push(...wrap(videoText.locationTrackNote, '  '));
+  out.push(...wrap(v.ok ? verifyText.ok : verifyText.failed, '  '));
+  for (const i of v.remaining) out.push(...wrap(videoItemLine(i), '    '));
+  return out.join('\n');
+}
+
+export function renderVideoVerify(filePath: string, v: VideoVerifyResult): string {
+  const out = [fmt(v.ok ? cliText.verifyPassed : cliText.verifyFailed, { path: safe(filePath) })];
+  for (const i of v.remaining) out.push(...wrap(videoItemLine(i), '      '));
+  if (!v.complete) out.push(...wrap(videoText.incomplete, '      '));
   return out.join('\n');
 }
 

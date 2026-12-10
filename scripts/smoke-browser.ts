@@ -28,6 +28,7 @@ import { c2paStore } from '../test/helpers/c2pa.ts';
 import { richExif } from '../test/helpers/tiff.ts';
 import { richXmp } from '../test/helpers/xmp.ts';
 import { drawFace } from '../test/helpers/drawn-face.ts';
+import { iphone } from '../test/helpers/video.ts';
 import { encodePng } from './icons.ts';
 import { makeSignedJpeg } from '../test/helpers/signed-photo.ts';
 
@@ -88,7 +89,9 @@ async function main(): Promise<void> {
       credentials: path.join(browser.work, 'with-credentials.jpg'),
       face: path.join(browser.work, 'drawn-face.png'),
       signed: path.join(browser.work, 'signed.jpg'),
+      video: path.join(browser.work, 'phone-video.mov'),
     };
+    writeFileSync(files.video, iphone());
     writeFileSync(files.signed, await makeSignedJpeg('Example Signed Camera Org'));
     writeFileSync(files.face, encodePng(256, 256, drawFace(256)));
     writeFileSync(files.rotated, buildJpeg({ width: 64, height: 48, meta: [app1Exif(richExif({ orientation: 6, thumbnail: buildJpeg({ width: 8, height: 8 }) })), app1Xmp(richXmp())] }));
@@ -271,6 +274,18 @@ async function main(): Promise<void> {
     const cc4 = await evaluate<string>(`${card4}.querySelector('.credentials').textContent`);
     await screenshot('4-content-credentials', '.photo-card:nth-of-type(4) .credentials');
     check('a genuinely signed photo is reported intact, without claiming the signer is trusted', cc4.includes('The credentials are intact') && cc4.includes('did not check the signer against an official trust list') && cc4.includes('Example Signed Camera Org'), cc4.slice(0, 200));
+
+    // 7c. A synthetic phone video: location shown, cleaned in place, verified; no preview.
+    await pick([files.video]);
+    check('a video card appears', await waitFor(`document.querySelectorAll('.photo-card').length === 5`, 15000));
+    const card5 = `document.querySelectorAll('.photo-card')[4]`;
+    const text5 = await evaluate<string>(`${card5}.textContent`);
+    check('explains where the video was recorded', text5.includes('Video 5') && text5.includes('Where it was recorded') && text5.includes('51.50070, -0.12460') && text5.includes('iPhone 16 Pro'), text5.slice(0, 200));
+    await evaluate(`${card5}.querySelector('.actions .button.primary').click()`);
+    check('video clean verifies', await waitFor(`${card5}.querySelector('.result .verify.ok')`, 15000));
+    const meta5 = await evaluate<string>(`${card5}.querySelector('.result .file-meta').textContent`);
+    check('cleaned video gets a plain .mov name and no image preview', /^video-\d+\.mov · /.test(meta5) && (await evaluate<number>(`${card5}.querySelectorAll('img').length`)) === 0, meta5);
+    await screenshot('5-video', '.photo-card:nth-of-type(5)');
 
     const again = await notices();
     check('stored add-ons are reused offline (no second download notice)', again.length === 0, again.join(' | ').slice(0, 200));

@@ -337,7 +337,7 @@ export const cliText = {
   ${CLI_NAME} verify <files or folders...> [--allow-icc] [--json] [-r]
 
 Commands:
-  inspect   Show what each photo reveals (location, dates, camera, serial numbers, hidden previews...).
+  inspect   Show what each photo or video reveals (location, dates, camera, serial numbers, hidden previews...).
   strip     Write a cleaned copy of each photo. The pictures are not re-compressed.
             Originals are never changed. Each copy is checked again after cleaning.
   verify    Check that a photo has no hidden information left (exit code 1 if it does).
@@ -356,7 +356,7 @@ Options:
   -h, --help            Show this help.
   -v, --version         Show the version.
 
-Supported: JPEG, PNG, WebP (clean and check); HEIC/AVIF (check only).
+Supported: JPEG, PNG, WebP and MOV/MP4 videos (clean and check); HEIC/AVIF (check only).
 Network use: none. Files never leave your computer.`,
   noFiles: 'No image files found.',
   unknownCommand: 'Unknown command "{command}". Try "{cli} --help".',
@@ -381,6 +381,29 @@ Network use: none. Files never leave your computer.`,
   summaryStrip: '{ok} cleaned, {failed} failed.',
   summaryVerify: '{ok} passed, {failed} failed.',
   conversionHint: 'Convert this photo to JPEG in the app, then clean it.',
+} as const;
+
+/** Videos (MOV, MP4): shared by the command line and the app. */
+export const videoText = {
+  kinds: {
+    location: 'Where it was recorded',
+    device: 'Phone or camera',
+    date: 'Date and time',
+    xmp: 'Editing details (XMP), can include the place',
+    metadata: 'Other details (title, comments, app data)',
+    'location-track': 'A location track recorded with the video',
+  },
+  heading: 'Video {index}',
+  revealsHeading: 'What this video reveals',
+  removeNote: 'Location, phone details, dates and other details stored beside the video will be overwritten. The picture and sound are not changed.',
+  riskHigh: 'This video shows where it was recorded.',
+  riskMedium: 'This video holds hidden details about you or your phone.',
+  riskNone: 'No hidden details found in this video.',
+  incomplete: 'Part of this video could not be read, so it may hold more than is shown.',
+  locationTrackNote:
+    'The location is recorded as a track inside the video itself (action cameras, dash cams, some phones). Cleaning cannot remove it without changing the video. Share a screen recording or an exported copy without location instead.',
+  cleaned: 'The video itself was not changed or re-compressed; the details were overwritten in place.',
+  datesNote: 'The file still holds the recording time in its basic movie header, which players need.',
 } as const;
 
 export const appText = {
@@ -450,7 +473,7 @@ export const appText = {
   convert: 'Convert to JPEG and clean',
   convertFailed: 'This browser cannot open this photo type. On iPhone, choose Settings > Camera > Formats > Most Compatible, or share it as JPEG from Photos.',
   readFailed: 'Could not open this file.',
-  unsupportedFile: 'This file type is not supported. Supported: JPEG, PNG, WebP, and HEIC/AVIF (by converting).',
+  unsupportedFile: 'This file type is not supported. Supported: JPEG, PNG, WebP, HEIC/AVIF (by converting), and MOV/MP4 videos.',
   removePhoto: 'Remove from list',
   severityPrefix: '{label} risk',
   aboutHeading: 'What can photos reveal?',

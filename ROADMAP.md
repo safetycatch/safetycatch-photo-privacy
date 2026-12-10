@@ -39,8 +39,8 @@ Credentials offline. This is what comes next.
   permissively licensed decoders are mature.
 
 ### Later
-- **Video:** remove MP4/MOV location atoms and other metadata; face blurring
-  in video with WebCodecs.
+- **Video:** ~~remove MP4/MOV location atoms and other metadata~~ (done in
+  0.2.0); remove location tracks and cover faces in video with WebCodecs.
 - **iOS share extension** (native wrapper with c2pa-swift and the Vision
   framework) and an Android app wrapper (Trusted Web Activity).
 - **Licence plates, screens and documents:** on-device detectors with
