@@ -188,8 +188,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     io.out(`${CLI_NAME} ${VERSION}`);
     return 0;
   }
-  const { files: found, missing } = await expandPaths(opts.paths, opts.recursive);
+  const { files: found, missing, unsupported } = await expandPaths(opts.paths, opts.recursive);
   for (const m of missing) io.err(fmt(cliText.notFound, { path: safe(m) }));
+  for (const u of unsupported) io.err(fmt(cliText.notSupported, { path: safe(u) }));
   // Do not re-clean our own output when cleaning whole folders.
   const files = opts.command === 'strip' ? found.filter((f) => !/\.clean\.[a-z]+$/i.test(f.path) || opts.paths.includes(f.path)) : found;
   if (files.length === 0) {
@@ -202,6 +203,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case 'strip':
       return stripFiles(files, opts, io, missing.length);
     default:
-      return verifyFiles(files, opts, io, missing.length);
+      // A folder cannot pass while it holds files this tool could not check.
+      return verifyFiles(files, opts, io, missing.length + unsupported.length);
   }
 }

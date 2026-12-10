@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.1.1, test version. Network use: **none**.
+> Status: 0.1.2, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-10
+
+### Fixed
+
+- **Checking a folder no longer passes while it holds files this tool cannot read.** `inspect`, `strip` and `verify` on a folder used to skip JPEG XL (`.jxl`), raw camera and ProRAW (`.dng`, `.cr2`, `.cr3`, `.nef`, `.arw`, `.orf`, `.rw2`, `.raf`), TIFF, GIF, Photoshop and video files (`.mov`, `.mp4`, `.m4v`, `.3gp`, such as the video half of a Live Photo) without a word, although all of them can hold a location. Each such file is now named ("Not checked: … This kind of file can hold your location, but this tool cannot read it yet"), and `verify` exits 1 when there are any. Other files (documents, text) are still ignored quietly.
+
 ## [0.1.1] - 2026-12-08
 
 ### Added

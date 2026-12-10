@@ -5,6 +5,16 @@ import path from 'node:path';
 
 const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set(['.jpg', '.jpeg', '.jpe', '.jfif', '.png', '.webp', '.heic', '.heif', '.avif']);
 
+/**
+ * Photo and video types this tool cannot read yet but that can hold location data
+ * (JPEG XL, raw camera files and ProRAW DNG, TIFF, GIF, the video half of Live Photos and
+ * Motion Photos). Inside folders they are reported instead of being skipped silently, so a
+ * folder check never looks clean while such files are in it.
+ */
+const UNSUPPORTED_EXTENSIONS: ReadonlySet<string> = new Set([
+  '.jxl', '.dng', '.tif', '.tiff', '.gif', '.mov', '.mp4', '.m4v', '.3gp', '.cr2', '.cr3', '.nef', '.arw', '.orf', '.rw2', '.raf', '.psd',
+]);
+
 export interface InputFile {
   /** Path as found. */
   path: string;
@@ -15,6 +25,8 @@ export interface InputFile {
 export interface Expansion {
   files: InputFile[];
   missing: string[];
+  /** Files inside folders whose type can hold location data but is not supported. */
+  unsupported: string[];
 }
 
 const MAX_FILES = 100_000;
@@ -28,6 +40,7 @@ const MAX_DEPTH = 32;
 export async function expandPaths(paths: readonly string[], recursive: boolean): Promise<Expansion> {
   const files: InputFile[] = [];
   const missing: string[] = [];
+  const unsupported: string[] = [];
   const seen = new Set<string>();
   const add = (p: string, relative: string): void => {
     const key = path.resolve(p);
@@ -56,6 +69,8 @@ export async function expandPaths(paths: readonly string[], recursive: boolean):
         if (recursive) await walk(full, root, depth + 1);
       } else if (st.isFile() && IMAGE_EXTENSIONS.has(path.extname(name).toLowerCase())) {
         add(full, path.relative(root, full));
+      } else if (st.isFile() && UNSUPPORTED_EXTENSIONS.has(path.extname(name).toLowerCase())) {
+        unsupported.push(full);
       }
     }
   };
@@ -71,5 +86,5 @@ export async function expandPaths(paths: readonly string[], recursive: boolean):
     else if (st.isFile() || st.isSymbolicLink()) add(p, path.basename(p));
     else missing.push(p);
   }
-  return { files, missing };
+  return { files, missing, unsupported };
 }

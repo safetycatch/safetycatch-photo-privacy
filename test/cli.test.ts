@@ -179,6 +179,21 @@ describe('safetycatch-photo commands', () => {
     assert.equal((JSON.parse(ok.out.join('')) as { files: { ok: boolean }[] }).files[0]!.ok, true);
   });
 
+  it('a folder check names file types it cannot read and does not pass', async () => {
+    const d = makeDir('unsupported');
+    writeFileSync(path.join(d, 'dirty.jpg'), dirtyJpeg());
+    await run(['strip', path.join(d, 'dirty.jpg'), '-o', path.join(d, 'clean')], capture().io);
+    writeFileSync(path.join(d, 'clean', 'IMG_0001.MOV'), new Uint8Array([0, 0, 0, 0x18]));
+    writeFileSync(path.join(d, 'clean', 'photo.jxl'), new Uint8Array([0xff, 0x0a]));
+    writeFileSync(path.join(d, 'clean', 'notes.txt'), 'not a photo');
+    const c = capture();
+    assert.equal(await run(['verify', path.join(d, 'clean')], c.io), 1);
+    const err = c.err.join('\n');
+    assert.match(err, /Not checked: .*IMG_0001\.MOV/);
+    assert.match(err, /Not checked: .*photo\.jxl/);
+    assert.doesNotMatch(err, /notes\.txt/);
+  });
+
   it('reports missing files and blocks all network access', async () => {
     const c = capture();
     assert.equal(await run(['inspect', path.join(root, 'does-not-exist.jpg')], c.io), 2);
