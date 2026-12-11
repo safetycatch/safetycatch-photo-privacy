@@ -60,7 +60,6 @@ export function renderInspect(filePath: string, r: InspectReport, validation: C2
     for (const m of lines) out.push(...wrap(m, '    '));
   }
   if (r.findings.some((f) => f.removable)) out.push(`  ${fmt(cliText.previewsHint, { cli: CLI_NAME })}`);
-  if (r.format === 'heic' || r.format === 'avif') out.push(`  ${cliText.conversionHint}`);
   return out.join('\n');
 }
 

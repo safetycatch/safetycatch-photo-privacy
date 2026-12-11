@@ -385,15 +385,8 @@ export function buildFindings(format: ImageFormat, c: CollectedMetadata): Findin
   if (c.errors.length > 0) {
     findings.push(make('damaged', 'medium', [{ label: valueLabels.problem, value: c.errors[0]! }], false));
   }
-  if (format === 'heic' || format === 'avif') {
-    findings.push(make('needs-conversion', 'medium', [{ label: valueLabels.format, value: format.toUpperCase() }], false));
-  } else if (format === 'gif' || format === 'tiff' || format === 'unknown') {
+  if (format === 'gif' || format === 'tiff' || format === 'unknown') {
     findings.push(make('unsupported', 'medium', [{ label: valueLabels.format, value: format.toUpperCase() }], false));
-  }
-
-  // Not removable by lossless strip when the format needs conversion.
-  if (format === 'heic' || format === 'avif') {
-    for (const f of findings) if (f.id !== 'needs-conversion') f.removable = false;
   }
 
   findings.sort((a, b) => severityRank(b.severity) - severityRank(a.severity));

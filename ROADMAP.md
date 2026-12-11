@@ -20,9 +20,12 @@ Credentials offline. This is what comes next.
 - **Translations** (marked "machine translation, needs native review" until checked).
 
 ### 0.3 — HEIC and more formats
-- **Lossless HEIC/AVIF cleaning:** blank the Exif and XMP items *in place*
-  (overwrite their payload with an empty TIFF header and XMP padding), so item
-  offsets stay valid and iPhone photos can be cleaned without conversion.
+- Done in 0.3.0: **lossless HEIC/AVIF cleaning** in place (Exif, XMP, Content
+  Credentials, other items, item names), with its own allow-list check.
+- Check HEIC cleaning on real phones: the Photos apps of iOS and Android, Live
+  Photos, bursts, portrait photos, and camera-signed Content Credentials.
+- Report, and offer to blank, extra pictures inside a HEIC (depth map, gain
+  map, preview) the way hidden previews in JPEG are reported.
 - HEIC decoding in browsers that cannot open it (needs a permissively licensed
   decoder; libheif is LGPL, so it does not fit our rules as-is).
 - GIF (comment and application extensions), TIFF/DNG.
@@ -66,9 +69,10 @@ Credentials offline. This is what comes next.
 - No C2PA trust list yet: "intact" is shown, "trusted signer" is not.
 - Automatic face detection is tuned for faces that fill a good part of the
   picture; small, turned or covered faces can be missed.
-- HEIC/AVIF: inspect only in the CLI; in the app, conversion works only where
-  the browser can decode the photo (Safari for HEIC).
-- The browser smoke test is automated for headless Chrome (32 checks passed on
+- HEIC/AVIF: cleaned in place since 0.3.0, checked on eight real files but
+  not yet on a phone's own Photos app. Covering parts of a HEIC works only
+  where the browser can decode it (Safari).
+- The browser smoke test is automated for headless Chrome (41 checks passed on
   Chrome 157, including offline use of the face finder and the C2PA checker
   after their first download). Firefox, Safari and real phones were not tested automatically;
   manual testing on iOS and Android devices is still needed. Headless Edge did

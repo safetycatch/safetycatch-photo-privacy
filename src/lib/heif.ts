@@ -1,25 +1,26 @@
 // HEIC / AVIF (ISO base media file format) reader. Used to *explain* what an
 // iPhone or Android HEIC/AVIF photo reveals (EXIF and XMP "items" and C2PA
-// boxes). Cleaning these formats needs conversion, so there is no strip here.
+// boxes). The in-place cleaner and the checker for these formats are in
+// heif-clean.ts and use the readers exported here.
 
 import { ParseError, ascii, decodeLatin1, inRange, indexOfZero, toHex, u16be, u32be, u64be, concatBytes } from './bytes.ts';
-import { addBlock, addC2pa, addExif, addXmp, warn } from './collect.ts';
+import { addBlock, addC2pa, addExif, addTrailing, addXmp, warn } from './collect.ts';
 import type { CollectedMetadata } from './types.ts';
 
-interface Box {
+export interface Box {
   type: string;
   offset: number;
   payload: number;
   end: number;
 }
 
-const C2PA_UUID = 'd8fec3d61b0e483c92975828877ec481';
+export const C2PA_UUID = 'd8fec3d61b0e483c92975828877ec481';
 const MAX_BOXES = 5000;
 const MAX_ITEMS = 10_000;
 const MAX_EXTENTS = 1000;
 const MAX_ITEM_BYTES = 16 << 20;
 
-function readBoxes(b: Uint8Array, start: number, end: number): Box[] {
+export function readBoxes(b: Uint8Array, start: number, end: number): Box[] {
   const out: Box[] = [];
   let o = start;
   while (o + 8 <= end) {
@@ -40,8 +41,34 @@ function readBoxes(b: Uint8Array, start: number, end: number): Box[] {
   return out;
 }
 
-interface ItemLocation {
+/**
+ * The boxes at the top of the file. Reading stops at the first thing that is not a whole box: what follows
+ * (`end` to the end of the file) is data some app appended, or a cut-off file.
+ */
+export function readTopBoxes(b: Uint8Array): { boxes: Box[]; end: number } {
+  const boxes: Box[] = [];
+  let o = 0;
+  while (o + 8 <= b.length && boxes.length < MAX_BOXES) {
+    let size = u32be(b, o);
+    let header = 8;
+    if (size === 1) {
+      if (o + 16 > b.length) break;
+      size = u64be(b, o + 8);
+      header = 16;
+    } else if (size === 0) {
+      size = b.length - o;
+    }
+    if (size < header || o + size > b.length) break;
+    boxes.push({ type: ascii(b, o + 4, 4), offset: o, payload: o + header, end: o + size });
+    o += size;
+  }
+  return { boxes, end: o };
+}
+
+export interface ItemLocation {
   method: number;
+  /** 0 = the data is in this file. */
+  dataRef: number;
   base: number;
   extents: { offset: number; length: number }[];
 }
@@ -80,7 +107,7 @@ function parseIinf(b: Uint8Array, iinf: Box): Map<number, { type: string; conten
   return items;
 }
 
-function parseIloc(b: Uint8Array, iloc: Box): Map<number, ItemLocation> {
+export function parseIloc(b: Uint8Array, iloc: Box): Map<number, ItemLocation> {
   const locs = new Map<number, ItemLocation>();
   const version = b[iloc.payload]!;
   let p = iloc.payload + 4;
@@ -101,7 +128,8 @@ function parseIloc(b: Uint8Array, iloc: Box): Map<number, ItemLocation> {
       method = u16be(b, p) & 0x0f;
       p += 2;
     }
-    p += 2; // data reference index
+    const dataRef = u16be(b, p);
+    p += 2;
     const base = readN(b, p, baseOffsetSize);
     p += baseOffsetSize;
     const extentCount = u16be(b, p);
@@ -117,7 +145,7 @@ function parseIloc(b: Uint8Array, iloc: Box): Map<number, ItemLocation> {
       extents.push({ offset, length });
     }
     if (p > iloc.end) throw new ParseError('item locations run past their box', p);
-    locs.set(id, { method, base, extents });
+    locs.set(id, { method, dataRef, base, extents });
   }
   return locs;
 }
@@ -137,6 +165,15 @@ function readItem(b: Uint8Array, loc: ItemLocation, idat: Box | undefined): Uint
     parts.push(b.subarray(start, start + length));
   }
   return parts.length === 1 ? parts[0]! : concatBytes(parts);
+}
+
+/** True when every byte is zero or white space. */
+export function isBlank(data: Uint8Array): boolean {
+  for (let i = 0; i < data.length; i++) {
+    const v = data[i]!;
+    if (v !== 0 && v !== 0x20 && v !== 0x0a && v !== 0x0d && v !== 0x09) return false;
+  }
+  return true;
 }
 
 function collectMeta(b: Uint8Array, meta: Box, c: CollectedMetadata): void {
@@ -162,6 +199,8 @@ function collectMeta(b: Uint8Array, meta: Box, c: CollectedMetadata): void {
     const loc = locs.get(id);
     if (!loc) continue;
     const data = readItem(b, loc, idat);
+    // An item that the cleaner blanked (zeros, or spaces for XMP) holds nothing.
+    if (data && isBlank(data)) continue;
     const first = loc.extents[0];
     const offset = first ? loc.base + first.offset : 0;
     addBlock(c, isExif ? 'exif' : 'xmp', isExif ? 'HEIF Exif item' : 'HEIF XMP item', offset, data?.length ?? 0);
@@ -186,7 +225,9 @@ function collectMeta(b: Uint8Array, meta: Box, c: CollectedMetadata): void {
 /** Finds and decodes the metadata in a HEIC/AVIF file. */
 export function collectHeif(b: Uint8Array, c: CollectedMetadata): void {
   try {
-    for (const box of readBoxes(b, 0, b.length)) {
+    const top = readTopBoxes(b);
+    if (top.end < b.length) addTrailing(c, b, top.end);
+    for (const box of top.boxes) {
       if (box.type === 'meta') {
         collectMeta(b, box, c);
       } else if (box.type === 'uuid' && inRange(b, box.payload, 16) && toHex(b.subarray(box.payload, box.payload + 16), 16) === C2PA_UUID) {

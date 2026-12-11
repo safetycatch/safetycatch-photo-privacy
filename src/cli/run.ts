@@ -8,7 +8,7 @@ import { ParseError } from '../lib/bytes.ts';
 import { validateWithWasm, type C2paValidation } from '../lib/c2pa-validation.ts';
 import { EXTENSIONS, MIME_TYPES } from '../lib/format.ts';
 import { inspect } from '../lib/inspect.ts';
-import { CLI_NAME, c2paText, cliText, fmt, stripText } from '../lib/messages.ts';
+import { CLI_NAME, c2paText, cliText, fmt, stripText, visibleContentNote } from '../lib/messages.ts';
 import { UnsupportedFormatError, strip } from '../lib/strip.ts';
 import type { ImageFormat, InspectReport, StripResult, VerifyResult } from '../lib/types.ts';
 import { verify } from '../lib/verify.ts';
@@ -181,7 +181,10 @@ async function stripFiles(files: InputFile[], opts: CliOptions, io: Io, failedSo
     else io.out(`${renderStrip(out, result, v)}\n`);
   }
   if (opts.json) io.out(JSON.stringify({ tool: CLI_NAME, version: VERSION, command: 'strip', files: results }, jsonReplacer, 2));
-  else io.out(fmt(cliText.summaryStrip, { ok, failed }));
+  else {
+    io.out(fmt(cliText.summaryStrip, { ok, failed }));
+    if (ok > 0) io.out(visibleContentNote);
+  }
   return failed > 0 ? 1 : 0;
 }
 

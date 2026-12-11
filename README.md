@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.2.0, test version. Network use: **none**.
+> Status: 0.3.0, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).
@@ -47,6 +47,32 @@ A photo file holds more than the picture. Phones and cameras quietly add:
 
 The app shows each of these in plain language with a severity
 (`safe`, `low`, `medium`, `high`, `critical`), always as a word, never only as a color.
+
+## iPhone photos (HEIC) and AVIF
+
+Since 0.3.0 the app and the command line clean **HEIC and AVIF** photos without
+converting them. The hidden information (location, dates, phone model, names,
+XMP, Content Credentials, item names) is overwritten where it lies, so nothing
+in the file moves: the picture is not re-compressed, its bytes are unchanged
+and the file keeps its size. The copy is then read back and checked.
+
+- Kept: the picture, its preview, depth and HDR parts, the rotation, and the
+  color profile (iPhone photos use a wide color space; without the profile the
+  colors would look dull). The profile names a color space, not you or your
+  phone.
+- A file built in a way the cleaner cannot follow safely (an image sequence or
+  burst, data stored outside the file, a picture coding it does not know) is
+  refused, never half cleaned. In the app such a photo can still be converted
+  to JPEG where the browser can open it.
+- Checked on eight real photos (iPhone 8, XR, 11 Pro and 13 Pro Max, a Samsung
+  S24 FE, a Nokia 8.3, two AVIF files): location, dates and camera details were
+  gone, the check passed, and Windows' own decoder gave exactly the same pixels
+  before and after. Not yet checked on a real phone's own Photos app, on Live
+  Photos, bursts, or photos with Content Credentials from a camera.
+- **On an iPhone or iPad, the browser may hand the app a converted JPEG copy**
+  instead of the HEIC original. The app says so when it can tell. The original
+  in Photos is unchanged and can still hold the location: when you share from
+  Photos, tap Options and turn Location off, or share the cleaned copy.
 
 ## Videos (MOV and MP4)
 
@@ -106,6 +132,10 @@ open an issue (without attaching a private video).
 by computers. Covered areas are either solid black (the default and the safest)
 or turned into very large pixels mixed with strong random noise from a secure
 random source. Nothing of the covered area can be recovered from the result.
+Large pixels still show rough colors and outline, and someone who knows a
+person may recognize them from that, so **faces found automatically are always
+covered with a solid box**, whichever style is chosen, and a solid box is the
+right choice for any face you box by hand.
 
 ### Install it on your phone or computer
 
@@ -173,10 +203,10 @@ followed. The file type is always detected from the content, never from the name
 Videos (`.mov .mp4 .m4v .3gp`) are picked up too; a cleaned video keeps its
 extension (`clip.clean.mov`, or `video-001.mov` with `--rename`).
 
-Supported: **JPEG, PNG, WebP** (inspect, strip, verify) and **HEIC/AVIF**
-(inspect only: removing their metadata needs conversion, which the app can do;
-the CLI says so clearly and exits with `1`), and **MOV/MP4 videos** (inspect,
-strip, verify; see [Videos](#videos-mov-and-mp4)).
+Supported: **JPEG, PNG, WebP, HEIC/AVIF** and **MOV/MP4 videos** (inspect,
+strip, verify; see [iPhone photos](#iphone-photos-heic-and-avif) and
+[Videos](#videos-mov-and-mp4)). A HEIC or AVIF file that cannot be cleaned in
+place is reported with the reason and the run exits with `1`.
 
 ### The rotation ("orientation") choice
 
@@ -246,6 +276,13 @@ Please read these; they matter.
 - **It cannot remove what is visible in the picture itself:** a street sign, a
   house number, a car's number plate, a school uniform, a reflection, a screen
   or document. Cover those with boxes.
+- **Computer programs can often guess where a photo was taken from the picture
+  alone:** buildings, streets, plants, the view from a window. In a 2025 study
+  an AI model placed 60% of private photos within one mile
+  ([arXiv 2504.19373](https://arxiv.org/abs/2504.19373)). Removing hidden
+  information does not change this. If the place must stay private, crop to the
+  subject or cover those parts. The app and the command line say so after every
+  cleaned copy.
 - **It cannot protect photos you already posted or sent.** Copies others have
   are out of reach.
 - **Automatic face finding misses faces**, especially small, distant, turned
@@ -261,9 +298,10 @@ Please read these; they matter.
   offline, they cannot be downloaded yet: draw boxes by hand, or connect once.
   Phones can delete stored website data when storage runs low; the app then
   downloads them again the next time.
-- **HEIC/AVIF** cannot be cleaned without conversion. The app converts to JPEG
-  when the browser can open the photo (Safari can open HEIC; most other
-  browsers cannot). The CLI only inspects them.
+- **HEIC/AVIF:** cleaned in place (see above). Extra pictures stored in the
+  file (the preview, a depth map, an HDR gain map) are kept as they are. Most
+  browsers other than Safari cannot draw HEIC, so the app shows no preview
+  there and cannot cover parts of such a photo; cleaning still works.
 - Very large photos are scaled down in the app when they are covered or
   converted, to stay within the browser's canvas limit (about 16.7 megapixels
   on iPhones); lossless cleaning keeps the original size.
@@ -280,7 +318,9 @@ Please read these; they matter.
 - Re-encoded photos (after covering parts) lose some quality and any wide-gamut
   color; lossless cleaning drops the color profile unless you keep it.
 - Pixelation, even with noise, leaves blurry color blocks. Use solid boxes for
-  anything that must stay secret.
+  anything that must stay secret, and for every face (computers re-identified
+  57% of faces behind finer mosaics in a 2016 study,
+  [arXiv 1609.00408](https://arxiv.org/abs/1609.00408)).
 - Unusual or damaged files are refused rather than "half cleaned"; in the app
   they can often still be redrawn and cleaned.
 

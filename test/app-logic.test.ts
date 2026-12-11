@@ -204,7 +204,7 @@ describe('service worker policy and CSP', () => {
 
 describe('message catalog', () => {
   it('has a title and detail for every finding, and fills placeholders', () => {
-    const ids: FindingId[] = ['gps', 'gps-empty', 'place-names', 'people', 'datetime', 'camera', 'serial', 'owner', 'software', 'unique-ids', 'thumbnail', 'description', 'comment', 'ai-parameters', 'makernote', 'motion-photo', 'depth-or-original', 'extra-data', 'color-profile', 'content-credentials', 'other-metadata', 'damaged', 'unsupported', 'needs-conversion'];
+    const ids: FindingId[] = ['gps', 'gps-empty', 'place-names', 'people', 'datetime', 'camera', 'serial', 'owner', 'software', 'unique-ids', 'thumbnail', 'description', 'comment', 'ai-parameters', 'makernote', 'motion-photo', 'depth-or-original', 'extra-data', 'color-profile', 'content-credentials', 'other-metadata', 'damaged', 'unsupported'];
     for (const id of ids) {
       assert.ok(findingText[id].title.length > 5, id);
       assert.ok(findingText[id].detail.length > 20, id);

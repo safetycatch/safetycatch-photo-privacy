@@ -2,10 +2,12 @@
 // allow-list: only the parts needed to show the picture pass (plus a one-tag
 // Orientation EXIF block, and the color profile when allowed). Anything else,
 // including data we do not recognize, fails. A file we cannot fully read fails.
+// HEIC and AVIF have their own check in heif-clean.ts.
 
 import { asciiAt } from './bytes.ts';
 import { summarizeExif } from './exif.ts';
 import { detectFormat } from './format.ts';
+import { verifyHeif } from './heif-clean.ts';
 import { classifySegment, parseJpeg } from './jpeg.ts';
 import { fmt, kindLabels, verifyText } from './messages.ts';
 import { classifyChunk, parsePng } from './png.ts';
@@ -148,6 +150,9 @@ export function verify(bytes: Uint8Array, options: VerifyOptions = {}): VerifyRe
         return verifyPng(bytes, options);
       case 'webp':
         return verifyWebp(bytes, options);
+      case 'heic':
+      case 'avif':
+        return verifyHeif(bytes);
       default:
         return result(format, [{ kind: 'unsupported', container: format.toUpperCase(), message: verifyText.unsupported }], new Set());
     }

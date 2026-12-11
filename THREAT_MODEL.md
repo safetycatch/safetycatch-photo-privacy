@@ -46,8 +46,12 @@
 - **Thumbnails and extras:** EXIF/Photoshop/JFIF/MPF thumbnails, trailing data
   (Motion Photo video, extra images), extended XMP (depth maps, originals) and
   C2PA thumbnails are detected, shown to the user and removed.
+- **HEIC and AVIF cleaned in place:** one plan of overwrites is applied by the
+  cleaner and must be empty for the check to pass; anything the cleaner cannot
+  follow is refused. The color profile is kept.
 - **Irreversible redaction:** solid fill by default, or very large pixel blocks
-  plus strong secure random noise. No light blur. Redaction is applied to the
+  plus strong secure random noise. No light blur. Faces found automatically are
+  always filled solid. Redaction is applied to the
   full-resolution canvas and the result is re-encoded, so no original pixels or
   metadata survive in the covered area.
 - **Honest credentials:** we separate "intact" from "trusted", state that no
@@ -56,7 +60,14 @@
 ## Out of scope (not protected)
 
 - Information visible in the picture (signs, plates, screens, uniforms,
-  reflections, landmarks) unless the user covers it.
+  reflections, landmarks) unless the user covers it. This includes the place:
+  AI models can often locate a photo from buildings, streets and plants alone.
+  The app says so after every cleaned copy.
+- The original photo in the phone's library. On iOS the browser may give the
+  app a converted copy; the original keeps its location until it is shared
+  with Location turned off.
+- Extra pictures inside a HEIC or AVIF file (preview, depth map, HDR gain map)
+  and text inside the color profile: kept as they are.
 - Photos already shared or uploaded, and copies held by others.
 - Faces the detector misses (the UI says so and asks the user to check).
 - Data hidden in the pixels themselves (invisible watermarks such as SynthID,

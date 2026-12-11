@@ -3,12 +3,12 @@
 
 import { signerDisplayName } from '../lib/c2pa.ts';
 import { validateWithWasm, type C2paValidation } from '../lib/c2pa-validation.ts';
-import { EXTENSIONS, MIME_TYPES } from '../lib/format.ts';
+import { EXTENSIONS, MIME_TYPES, convertedOnPick } from '../lib/format.ts';
 import { inspect } from '../lib/inspect.ts';
-import { appText, c2paText, fmt, nothingFoundNote, riskSummaries, severityLabels, verifyText, videoText } from '../lib/messages.ts';
-import { strip } from '../lib/strip.ts';
+import { appText, c2paText, fmt, nothingFoundNote, riskSummaries, severityLabels, verifyText, videoText, visibleContentNote } from '../lib/messages.ts';
+import { UnsupportedFormatError, strip } from '../lib/strip.ts';
 import { describeEmbedded, formatBytes } from '../lib/text.ts';
-import type { EmbeddedImage, Finding, ImageFormat, InspectReport, Severity } from '../lib/types.ts';
+import type { EmbeddedImage, Finding, ImageFormat, InspectReport, Severity, StripResult } from '../lib/types.ts';
 import { verify } from '../lib/verify.ts';
 import { inspectVideo, stripVideo, verifyVideo, type VideoItem, type VideoReport } from '../lib/video.ts';
 import { addOnMegabytes } from './addons.ts';
@@ -130,6 +130,7 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
 
   // ---------- What this photo reveals ----------
   const reveals = h('section', { class: 'reveals' }, h('h3', { text: appText.revealsHeading }));
+  if (convertedOnPick(file.name, report.format)) reveals.append(h('p', { class: 'warning-note', text: appText.convertedOnPick }));
   if (report.findings.length === 0) {
     reveals.append(h('p', { text: appText.nothingFound }), h('p', { class: 'help', text: nothingFoundNote }));
   } else {
@@ -195,6 +196,7 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
     }
     editorSlot.hidden = !hide.checked;
   });
+  const isHeif = report.format === 'heic' || report.format === 'avif';
   const needsConversion = !report.canStripLosslessly || !report.complete;
   const canProcess = !needsConversion || loaded !== null;
   const prepare = h('button', {
@@ -210,11 +212,11 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
     h('h3', { text: appText.actionsHeading }),
     h('p', { class: 'fixed-action' }, h('span', { 'aria-hidden': 'true', text: '✓ ' }), h('strong', { text: appText.actionRemove })),
     h('p', { class: 'help', text: appText.actionRemoveNote }),
-    report.canStripLosslessly ? h('label', { class: 'check' }, keepIcc, ` ${appText.actionKeepIcc}`) : null,
+    report.canStripLosslessly && !isHeif ? h('label', { class: 'check' }, keepIcc, ` ${appText.actionKeepIcc}`) : null,
     h('label', { class: 'check' }, hide, ` ${appText.actionHide}`),
     editorSlot,
     h('label', { class: 'check' }, neutral, ` ${appText.actionNeutralName}`),
-    canProcess ? null : h('p', { class: 'error', text: report.format === 'heic' || report.format === 'avif' ? appText.convertFailed : appText.unsupportedFile }),
+    canProcess ? null : h('p', { class: 'error', text: isHeif ? appText.convertFailed : appText.unsupportedFile }),
     prepare,
   );
   card.append(actions, result);
@@ -231,10 +233,18 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
         let format: ImageFormat;
         let lossless = false;
         let note: string;
+        let cleaned: StripResult | null = null;
         if (boxes.length === 0 && !needsConversion) {
-          const r = strip(bytes, { keepIcc: keepIcc.checked, keepOrientation: true });
-          out = r.bytes;
-          format = r.format;
+          try {
+            cleaned = strip(bytes, { keepIcc: keepIcc.checked, keepOrientation: true });
+          } catch (e) {
+            // A HEIC or AVIF file built in a way that cannot be cleaned in place: convert it when this browser can open it.
+            if (!(e instanceof UnsupportedFormatError) || !loaded) throw e;
+          }
+        }
+        if (cleaned) {
+          out = cleaned.bytes;
+          format = cleaned.format;
           lossless = true;
           note = appText.resultLossless;
         } else {
@@ -364,6 +374,7 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
   const status = h('div', { class: `verify ${ok ? 'ok' : 'fail'}` }, h('p', {}, h('strong', { text: ok ? verifyText.ok : verifyText.failed })));
   for (const p of problems) status.append(h('p', { text: p }));
   for (const n of notes) status.append(h('p', { class: 'help', text: n }));
+  if (ok && image) status.append(h('p', { class: 'help', text: visibleContentNote }));
   const saveBtn = h('button', {
     type: 'button',
     class: 'button primary',
@@ -398,5 +409,8 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
 function resultImage(file: File, urls: string[]): HTMLElement {
   const url = URL.createObjectURL(file);
   urls.push(url);
-  return h('img', { class: 'result-image', src: url, alt: appText.resultHeading });
+  const img = h('img', { class: 'result-image', src: url, alt: appText.resultHeading });
+  // Not every browser can draw every type it can clean (HEIC outside Safari): then there is no preview.
+  img.addEventListener('error', () => img.remove());
+  return img;
 }

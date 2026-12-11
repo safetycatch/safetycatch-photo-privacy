@@ -148,11 +148,6 @@ export const findingText: Readonly<Record<FindingId, { title: string; detail: st
     title: "We can't check this type of file",
     detail: 'This file type is not supported yet, so we cannot tell what it hides.',
   },
-  'needs-conversion': {
-    title: 'Needs converting before it can be cleaned',
-    detail:
-      'HEIC and AVIF photos cannot be cleaned directly yet. Convert the photo to JPEG first (the app can do this), then clean it.',
-  },
 };
 
 export const valueLabels = {
@@ -304,30 +299,39 @@ export const verifyText = {
   ok: 'Checked: no hidden information we know about is left in this file.',
   okWithOrientation: 'Only a tiny rotation note is kept so the photo shows the right way up.',
   okWithIcc: 'The color profile was kept, as you asked.',
+  okWithIccHeif: 'The color profile is kept: this kind of photo needs it to show the right colors. It names a color space, not you or your camera.',
   failed: 'Not clean: some hidden information is still in this file.',
   unsupported: 'This file type cannot be checked.',
   unreadable: 'This file could not be read completely, so we cannot say it is clean.',
   problemBlock: '{container} still contains {kind}.',
   problemTrailing: 'There is {size} of extra data after the end of the picture.',
   problemExif: 'The EXIF block contains more than the rotation note.',
+  problemUnused: 'There is {size} of data inside the file that no part of the picture uses.',
   problemFlags: 'The file header still says it has hidden data.',
 } as const;
 
 export const stripText = {
-  unsupportedHeic:
-    'HEIC/AVIF photos cannot be cleaned without converting them. Use the app to convert to JPEG, or on iPhone choose Settings > Camera > Formats > Most Compatible.',
-  unsupportedFormat: 'This file type is not supported. Supported: JPEG, PNG and WebP.',
+  heifNotCleanable:
+    'This photo is built in a way that cannot be cleaned without converting it ({reason}). Use the app to convert it to JPEG, or on iPhone choose Settings > Camera > Formats > Most Compatible.',
+  unsupportedFormat: 'This file type is not supported. Supported: JPEG, PNG, WebP, HEIC and AVIF.',
   damaged: 'This file looks damaged, so we did not change it: {reason}',
   keptOrientation: 'Kept a tiny rotation note (EXIF Orientation = {value}) so the photo is not shown sideways.',
   droppedOrientation:
     'Removed the rotation note as asked. Some apps may now show this photo sideways or upside down.',
   keptIcc: 'Kept the color profile as asked.',
+  keptIccHeif: 'Kept the color profile: this kind of photo needs it to show the right colors. It names a color space, not you or your camera.',
+  removedUnused: 'Blanked {size} of data inside the file that no part of the picture uses.',
+  heifSameSize: 'The hidden information was overwritten in place, so the file keeps its size and the picture was not re-compressed.',
   keptUnknownCritical: 'Kept the "{chunk}" chunk because the picture needs it to display.',
   removedTrailing: 'Removed {size} of extra data after the picture ({kind}).',
 } as const;
 
 export const nothingFoundNote =
   'Remember: the picture itself can still show private things, like faces, house numbers, street signs, screens or documents.';
+
+/** Shown after every cleaned copy (app and command line). Evidence: arXiv 2504.19373 (2025). */
+export const visibleContentNote =
+  'The picture itself still shows what it shows. Computer programs can now often guess where a photo was taken from buildings, streets, plants or the view from a window, with no hidden data at all. If the place must stay private, crop to the subject or cover those parts.';
 
 export const cliText = {
   usage: `Usage:
@@ -356,7 +360,7 @@ Options:
   -h, --help            Show this help.
   -v, --version         Show the version.
 
-Supported: JPEG, PNG, WebP and MOV/MP4 videos (clean and check); HEIC/AVIF (check only).
+Supported: JPEG, PNG, WebP, HEIC/AVIF and MOV/MP4 videos (clean and check).
 Network use: none. Files never leave your computer.`,
   noFiles: 'No image files found.',
   unknownCommand: 'Unknown command "{command}". Try "{cli} --help".',
@@ -380,7 +384,6 @@ Network use: none. Files never leave your computer.`,
   summaryInspect: '{count} file(s) checked.',
   summaryStrip: '{ok} cleaned, {failed} failed.',
   summaryVerify: '{ok} passed, {failed} failed.',
-  conversionHint: 'Convert this photo to JPEG in the app, then clean it.',
 } as const;
 
 /** Videos (MOV, MP4): shared by the command line and the app. */
@@ -432,6 +435,8 @@ export const appText = {
   actionRemove: 'Remove hidden information (recommended)',
   actionRemoveNote: 'Location, dates, camera details, hidden previews and other hidden data will be removed.',
   actionKeepIcc: 'Keep the color profile (colors may look slightly different without it)',
+  convertedOnPick:
+    'Your phone gave this app a converted copy of this photo (JPEG, not the HEIC original). The original in Photos is unchanged and can still hold the location. When you share from Photos, tap Options and turn Location off, or share the cleaned copy made here.',
   actionHide: 'Hide faces or other parts of the picture',
   actionNeutralName: 'Give the saved file a plain name (file names can reveal dates)',
   editorHeading: 'Hide parts of the picture',
@@ -457,9 +462,9 @@ export const appText = {
   boxRemoved: 'Box removed.',
   styleLabel: 'How to cover',
   styleFill: 'Solid black box (safest)',
-  stylePixelate: 'Large pixels with random noise',
+  stylePixelate: 'Large pixels with random noise (not for faces)',
   whyNotBlur:
-    'Why not blur? A light blur can sometimes be undone or recognized by computers. We use solid boxes, or very large pixels mixed with random noise, so the hidden part cannot be recovered.',
+    'Why not blur? A light blur can sometimes be undone or recognized by computers. We use solid boxes, or very large pixels mixed with random noise, so the hidden part cannot be recovered. Large pixels still show rough colors and outline, and someone who knows a person may recognize them from that: faces found automatically are always covered with a solid box, and a solid box is the right choice for any face.',
   prepare: 'Make cleaned copy',
   preparing: 'Cleaning…',
   resultHeading: 'Cleaned copy',
@@ -473,7 +478,7 @@ export const appText = {
   convert: 'Convert to JPEG and clean',
   convertFailed: 'This browser cannot open this photo type. On iPhone, choose Settings > Camera > Formats > Most Compatible, or share it as JPEG from Photos.',
   readFailed: 'Could not open this file.',
-  unsupportedFile: 'This file type is not supported. Supported: JPEG, PNG, WebP, HEIC/AVIF (by converting), and MOV/MP4 videos.',
+  unsupportedFile: 'This file type is not supported. Supported: JPEG, PNG, WebP, HEIC/AVIF, and MOV/MP4 videos.',
   removePhoto: 'Remove from list',
   severityPrefix: '{label} risk',
   aboutHeading: 'What can photos reveal?',
@@ -483,6 +488,10 @@ export const appText = {
   aboutLimits1:
     'It cannot remove what is visible in the picture itself, like a street sign, a house number, a school uniform or a screen. Cover those with boxes.',
   aboutLimits2: 'It cannot protect photos you already posted or sent.',
+  aboutLimits4:
+    'It cannot stop someone, or a computer program, from guessing the place from what the picture shows: buildings, streets, plants, the view from a window.',
+  aboutLimits5:
+    'On iPhone and iPad the browser may hand this app a converted copy of a photo. The original in Photos is unchanged: when you share from Photos, tap Options and turn Location off.',
   aboutLimits3: 'Automatic face finding can miss faces. Always check the result before sharing.',
   networkNote: 'Network use: none. This app works offline and never uploads your photos.',
   offlineReady: 'Ready to work offline. Face finding and credential checks download once, the first time you use them.',

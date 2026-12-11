@@ -4,7 +4,7 @@ import { summarizeExif } from '../src/lib/exif.ts';
 import { inspect } from '../src/lib/inspect.ts';
 import { ECS, classifySegment, parseJpeg } from '../src/lib/jpeg.ts';
 import { parsePng } from '../src/lib/png.ts';
-import { UnsupportedFormatError, strip } from '../src/lib/strip.ts';
+import { strip } from '../src/lib/strip.ts';
 import { verify } from '../src/lib/verify.ts';
 import { VP8X_FLAGS, parseWebp } from '../src/lib/webp.ts';
 import { ParseError } from '../src/lib/bytes.ts';
@@ -276,68 +276,5 @@ describe('WebP', () => {
     const v = verify(stale);
     assert.equal(v.ok, false);
     assert.equal(v.problems[0]!.kind, 'flags');
-  });
-});
-
-/** Minimal HEIF: ftyp + meta(iinf, iloc, iprp/ispe) + mdat with an Exif item. */
-function buildHeif(tiff: Uint8Array, brand = 'heic'): Uint8Array {
-  const box = (type: string, payload: Uint8Array): Uint8Array => {
-    const h = new Uint8Array(8);
-    new DataView(h.buffer).setUint32(0, 8 + payload.length);
-    h.set(ascii(type), 4);
-    return concat([h, payload]);
-  };
-  const full = (type: string, version: number, payload: Uint8Array): Uint8Array => box(type, concat([new Uint8Array([version, 0, 0, 0]), payload]));
-  const ftyp = box('ftyp', ascii(`${brand}\0\0\0\0mif1${brand}`));
-  const infe = (id: number, type: string): Uint8Array => full('infe', 2, concat([new Uint8Array([0, id, 0, 0]), ascii(type), new Uint8Array([0])]));
-  const iinf = full('iinf', 0, concat([new Uint8Array([0, 2]), infe(1, 'hvc1'), infe(2, 'Exif')]));
-  const exifPayload = concat([new Uint8Array([0, 0, 0, 6]), ascii('Exif\0\0'), tiff]);
-  const ispe = full('ispe', 0, new Uint8Array([0, 0, 0x0f, 0xc0, 0, 0, 0x0b, 0xd0]));
-  const iprp = box('iprp', box('ipco', ispe));
-  const makeIloc = (exifOffset: number): Uint8Array => {
-    const p = new Uint8Array(2 + 2 + 2 * 14);
-    const dv = new DataView(p.buffer);
-    p[0] = 0x44; // offset_size 4, length_size 4
-    p[1] = 0x00; // base_offset_size 0
-    dv.setUint16(2, 2);
-    // item 1 (picture): offset 0 length 0 (not used)
-    dv.setUint16(4, 1);
-    dv.setUint16(6, 0);
-    dv.setUint16(8, 1);
-    dv.setUint32(10, 0);
-    dv.setUint32(14, 0);
-    // item 2 (Exif)
-    dv.setUint16(18, 2);
-    dv.setUint16(20, 0);
-    dv.setUint16(22, 1);
-    dv.setUint32(24, exifOffset);
-    dv.setUint32(28, exifPayload.length);
-    return full('iloc', 0, p);
-  };
-  const meta0 = full('meta', 0, concat([iinf, makeIloc(0), iprp]));
-  const mdatOffset = ftyp.length + meta0.length + 8;
-  const meta = full('meta', 0, concat([iinf, makeIloc(mdatOffset), iprp]));
-  return concat([ftyp, meta, box('mdat', exifPayload)]);
-}
-
-describe('HEIC / AVIF', () => {
-  it('explains the location inside a HEIC photo and says it needs conversion', async () => {
-    const r = await inspect(buildHeif(richExif()));
-    assert.equal(r.format, 'heic');
-    assert.equal(r.canStripLosslessly, false);
-    assert.ok(r.gps);
-    assert.ok(Math.abs(r.gps.latitude - 48.85837) < 1e-4);
-    assert.deepEqual(r.dimensions, { width: 4032, height: 3024 });
-    const ids = r.findings.map((f) => f.id);
-    assert.ok(ids.includes('needs-conversion'));
-    assert.ok(r.findings.filter((f) => f.id !== 'needs-conversion').every((f) => f.removable === false));
-  });
-
-  it('refuses to strip HEIC/AVIF with a clear message, and verify fails', () => {
-    for (const brand of ['heic', 'avif']) {
-      const b = buildHeif(richExif(), brand);
-      assert.throws(() => strip(b), (e: unknown) => e instanceof UnsupportedFormatError && /convert/i.test(e.message));
-      assert.equal(verify(b).ok, false);
-    }
   });
 });

@@ -155,8 +155,7 @@ export type FindingId =
   | 'content-credentials'
   | 'other-metadata'
   | 'damaged'
-  | 'unsupported'
-  | 'needs-conversion';
+  | 'unsupported';
 
 export interface Finding {
   id: FindingId;

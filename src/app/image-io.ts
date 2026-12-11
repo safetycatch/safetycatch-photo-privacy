@@ -60,9 +60,14 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
  * Draws the photo (rotation applied), covers the boxes irreversibly, and
  * encodes the result. Boxes are in the coordinates of the loaded image.
  */
+/** A box to cover; `solid` forces a solid box whatever style was chosen. */
+export interface CoverBox extends Rect {
+  solid?: boolean;
+}
+
 export async function renderClean(
   loaded: LoadedImage,
-  boxes: readonly Rect[],
+  boxes: readonly CoverBox[],
   style: RedactStyle,
   mime: 'image/jpeg' | 'image/png' | 'image/webp',
 ): Promise<EncodedImage> {
@@ -90,7 +95,7 @@ export async function renderClean(
     const h = Math.min(fit.height - y, r.height);
     if (w <= 0 || h <= 0) continue;
     const data = ctx.getImageData(x, y, w, h);
-    redactImage({ data: data.data, width: w, height: h }, [{ x: 0, y: 0, width: w, height: h }], style, secureRandom);
+    redactImage({ data: data.data, width: w, height: h }, [{ x: 0, y: 0, width: w, height: h }], b.solid ? 'fill' : style, secureRandom);
     ctx.putImageData(data, x, y);
   }
   let blob = await toBlob(canvas, mime, 0.92);

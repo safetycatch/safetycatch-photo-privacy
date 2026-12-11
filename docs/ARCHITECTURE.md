@@ -100,11 +100,49 @@ certificate chain (built with WebCrypto, nothing stored), check that the SDK
 reports it intact, that flipping one picture byte is reported as "changed",
 and that our own reader agrees with the SDK about the signer.
 
+## HEIC / AVIF cleaning in place
+
+`heif-clean.ts` never moves a byte, because every item in these files is found
+through a table of offsets. It builds one **plan**, a list of ranges to
+overwrite, and both jobs use it: `stripHeif()` applies the plan,
+`verifyHeif()` passes only when the plan is empty. So a file the cleaner
+wrote always passes the check, and the check cannot drift from the cleaner.
+
+- Exif item → header offset 0 plus the same one-tag rotation block the JPEG
+  cleaner writes, then zeros. XMP item → spaces. Any other item that is not a
+  picture → zeros.
+- Content Credentials and other `uuid` boxes, unknown boxes at the top, in
+  `meta` or in `iprp`, and unknown properties → renamed `free` and
+  zero-filled. Item names → `_` per character; the handler name → zeros.
+- Bytes in `mdat` / `idat` that no item uses → zeros. Padding boxes at the
+  end and anything after the last whole box → cut off.
+- Refused (`ParseError`, surfaced as `UnsupportedFormatError`): `moov` /
+  `moof`; an item with a data reference, construction method 2 or a
+  zero-length extent; an item outside the data boxes; a blanked item sharing
+  bytes with another item; `infe` version 0 or 1; a `dinf` other than "data is
+  in this file"; an unknown item type that is the primary item or takes part
+  in an item reference other than as the describing side of `cdsc`; an
+  unknown property marked essential in `ipma`.
+- Known picture item types: `hvc1 hev1 lhv1 av01 avc1 grid iovl iden tmap
+  mski`. Known properties: `ispe pixi colr hvcC lhvC av1C avcC auxC irot imir
+  clap pasp clli mdcv cclv amve lsel a1op a1lx oinf tols`. The ICC profile in
+  `colr` is kept (noted in the result).
+
+Tests (`test/heif-clean.test.ts`, files from `test/helpers/heif.ts`): same
+size, picture bytes untouched, only the metadata ranges change, construction
+methods 0 and 1, multi-extent items, every refusal above, and 3,000 randomly
+damaged files (each is either refused and fails the check, or cleaned and
+passes it). The synthetic files hold made-up picture data. Eight real photos
+were checked by hand on 2026-12-11 (four iPhones, Samsung, Nokia, two AVIF):
+decoded with Windows Imaging Component before and after, the pixels were
+identical. Those files are not in the repository.
+
 ## Redaction
 
 `redact.ts` works on RGBA buffers: solid fill, or pixelation with at most ~6
 blocks across the shorter side, each block set to its mean color plus up to
-±48 per channel of noise from `crypto.getRandomValues`. The app draws the full
+±48 per channel of noise from `crypto.getRandomValues`. Boxes the face finder
+made are always filled solid, whatever style is chosen. The app draws the full
 resolution photo (capped at 16.7 MP for iOS) on a canvas, applies redaction to
 the covered regions' pixels, re-encodes (JPEG/PNG/WebP), runs `strip()` on the
 encoder output and `verify()` on the result.

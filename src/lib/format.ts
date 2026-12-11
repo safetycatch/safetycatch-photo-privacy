@@ -32,7 +32,15 @@ export const EXTENSIONS: Readonly<Record<ImageFormat, string>> = {
 };
 
 /** Formats this tool can clean without re-encoding the picture. */
-export const LOSSLESS_FORMATS: readonly ImageFormat[] = ['jpeg', 'png', 'webp'];
+export const LOSSLESS_FORMATS: readonly ImageFormat[] = ['jpeg', 'png', 'webp', 'heic', 'avif'];
+
+/**
+ * True when a file named like an iPhone photo (.heic / .heif) arrived as a JPEG: the browser converted it when it
+ * was picked, so the app is looking at a copy and the original in Photos is unchanged.
+ */
+export function convertedOnPick(fileName: string, format: ImageFormat): boolean {
+  return format === 'jpeg' && /\.hei[cf]$/i.test(fileName.trim());
+}
 
 /** Brands listed in an ISO-BMFF "ftyp" box (major brand first). */
 function isoBrands(b: Uint8Array): string[] {

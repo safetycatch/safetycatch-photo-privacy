@@ -6,6 +6,59 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- **HEIC and AVIF photos are cleaned without converting them.** Until now the
+  iPhone's default photo type could only be inspected. The cleaner overwrites
+  the hidden information where it lies: the Exif item becomes a rotation note
+  only, the XMP packet becomes spaces, Content Credentials and unknown boxes
+  become empty `free` boxes, other items that are not pictures and unused
+  data become zeros, item names and the handler name are blanked. Nothing in
+  the file moves, so the picture is not re-compressed and the file keeps its
+  size. The color profile is kept and the result says so.
+- **A check for HEIC and AVIF** (`verify`): it passes only when the cleaner
+  would change nothing, so the two cannot disagree.
+- **Refused, never half cleaned:** image sequences and bursts, data stored
+  outside the file, hidden information that shares bytes with the picture, a
+  main picture in a coding the tool does not know, an unknown property the
+  picture needs. The app then converts to JPEG as before, where the browser
+  can open the photo.
+- **"The picture can still show the place."** After every cleaned copy the app
+  and the command line now say that computer programs can often guess where a
+  photo was taken from buildings, streets, plants or a window view
+  (arXiv 2504.19373, 2025), and suggest cropping or covering.
+- **Converted copies on iPhone.** When a file named `.heic` arrives as a JPEG,
+  the app says the phone handed over a converted copy and that the original in
+  Photos still holds its location.
+- Tests: 20 new, 149 in all (HEIC/AVIF cleaning, refusals, 3,000 randomly
+  damaged files, command line). The browser smoke test picks a HEIC, cleans it and checks the
+  copy (41 checks).
+
+### Changed
+
+- **Faces found automatically are always covered with a solid box**, also when
+  "large pixels" is chosen, and that choice is now labelled "not for faces".
+  Large pixels leave rough colors and outline, which can be enough for someone
+  who knows the person (McPherson et al., 2016, re-identified 57% of faces
+  behind finer mosaics).
+- The finding "Needs converting before it can be cleaned" is gone; findings in
+  HEIC and AVIF photos are now marked removable.
+- A HEIC or AVIF file with data appended after its last box is read up to
+  there and the appended data is reported, instead of the whole file being
+  called damaged.
+- A cleaned copy the browser cannot draw (HEIC outside Safari) is shown
+  without a broken preview picture.
+
+### Checked by hand, and not checked
+
+- Eight real photos (iPhone 8, XR, 11 Pro, 13 Pro Max; Samsung S24 FE; Nokia
+  8.3; two AVIF): location, dates and camera details gone, check passed, and
+  the pixels decoded by Windows were identical before and after.
+- Not checked: the Photos apps on real phones, Live Photos, bursts, portrait
+  photos, HEIC files with Content Credentials from a camera.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

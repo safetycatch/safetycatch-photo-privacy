@@ -9,8 +9,10 @@ import { UsageError, parseArgs } from '../src/cli/args.ts';
 import { safe } from '../src/cli/render.ts';
 import { outputPath, run } from '../src/cli/run.ts';
 import { summarizeExif } from '../src/lib/exif.ts';
+import { inspect } from '../src/lib/inspect.ts';
 import { classifySegment, parseJpeg } from '../src/lib/jpeg.ts';
 import { verify } from '../src/lib/verify.ts';
+import { buildHeifFile, exifItem, pictureBytes } from './helpers/heif.ts';
 import { VERSION } from '../src/version.ts';
 import { app1Exif, app1Xmp, ascii, buildJpeg, comment } from './helpers/jpeg.ts';
 import { buildPng, textChunk } from './helpers/png.ts';
@@ -121,7 +123,7 @@ describe('safetycatch-photo commands', () => {
     assert.equal(await run(['strip', '--force', file], capture().io), 0);
   });
 
-  it('strip handles folders recursively, keeps structure, and reports HEIC as unsupported', async () => {
+  it('strip handles folders recursively, keeps structure, and reports a broken HEIC', async () => {
     const d = makeDir('batch');
     mkdirSync(path.join(d, 'sub'), { recursive: true });
     writeFileSync(path.join(d, 'a.jpg'), dirtyJpeg());
@@ -132,7 +134,7 @@ describe('safetycatch-photo commands', () => {
     writeFileSync(path.join(d, 'sub', 'd.heic'), heic);
     const out = path.join(root, 'batch-out');
     const c = capture();
-    assert.equal(await run(['strip', '-r', '-o', out, d], c.io), 1, 'HEIC must make the run fail');
+    assert.equal(await run(['strip', '-r', '-o', out, d], c.io), 1, 'a HEIC that cannot be followed must make the run fail');
     for (const rel of ['a.jpg', path.join('sub', 'b.png'), path.join('sub', 'c.webp')]) {
       const p = path.join(out, rel);
       assert.ok(existsSync(p), rel);
@@ -141,6 +143,35 @@ describe('safetycatch-photo commands', () => {
     assert.ok(!existsSync(path.join(out, 'notes.txt')));
     assert.match(c.err.join('\n'), /convert/i);
     assert.match(c.out.join('\n'), /3 cleaned, 1 failed/);
+  });
+
+  it('strip cleans HEIC and AVIF photos in place and reminds that the picture still shows the place', async () => {
+    const d = makeDir('heif');
+    for (const brand of ['heic', 'avif']) {
+      const photo = buildHeifFile({
+        brand,
+        items: [
+          { id: 1, type: brand === 'avif' ? 'av01' : 'hvc1', data: pictureBytes() },
+          { id: 2, type: 'Exif', data: exifItem(richExif({ orientation: 6 })) },
+        ],
+        refs: [['cdsc', 2, 1]],
+      });
+      writeFileSync(path.join(d, `holiday.${brand}`), photo.bytes);
+    }
+    const out = path.join(root, 'heif-out');
+    const c = capture();
+    assert.equal(await run(['strip', '-o', out, d], c.io), 0, c.err.join('\n'));
+    for (const brand of ['heic', 'avif']) {
+      const cleaned = new Uint8Array(readFileSync(path.join(out, `holiday.${brand}`)));
+      assert.ok(verify(cleaned).ok, brand);
+      assert.equal((await inspect(cleaned)).gps, null);
+    }
+    const text = c.out.join('\n');
+    assert.match(text, /2 cleaned, 0 failed/);
+    assert.match(text, /rotation note/);
+    assert.match(text, /buildings, streets/);
+    assert.equal(await run(['verify', path.join(out, 'holiday.heic')], capture().io), 0);
+    assert.equal(await run(['verify', path.join(d, 'holiday.heic')], capture().io), 1);
   });
 
   it('strip keeps orientation by default and drops it on request', async () => {

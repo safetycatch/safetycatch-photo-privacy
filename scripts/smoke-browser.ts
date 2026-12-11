@@ -29,6 +29,7 @@ import { richExif } from '../test/helpers/tiff.ts';
 import { richXmp } from '../test/helpers/xmp.ts';
 import { drawFace } from '../test/helpers/drawn-face.ts';
 import { iphone } from '../test/helpers/video.ts';
+import { buildHeifFile, exifItem, pictureBytes } from '../test/helpers/heif.ts';
 import { encodePng } from './icons.ts';
 import { makeSignedJpeg } from '../test/helpers/signed-photo.ts';
 
@@ -90,8 +91,13 @@ async function main(): Promise<void> {
       face: path.join(browser.work, 'drawn-face.png'),
       signed: path.join(browser.work, 'signed.jpg'),
       video: path.join(browser.work, 'phone-video.mov'),
+      heic: path.join(browser.work, 'phone-photo.heic'),
     };
     writeFileSync(files.video, iphone());
+    writeFileSync(
+      files.heic,
+      buildHeifFile({ items: [{ id: 1, type: 'hvc1', data: pictureBytes(4000) }, { id: 2, type: 'Exif', data: exifItem(richExif({ orientation: 6 })) }], refs: [['cdsc', 2, 1]] }).bytes,
+    );
     writeFileSync(files.signed, await makeSignedJpeg('Example Signed Camera Org'));
     writeFileSync(files.face, encodePng(256, 256, drawFace(256)));
     writeFileSync(files.rotated, buildJpeg({ width: 64, height: 48, meta: [app1Exif(richExif({ orientation: 6, thumbnail: buildJpeg({ width: 8, height: 8 }) })), app1Xmp(richXmp())] }));
@@ -286,6 +292,21 @@ async function main(): Promise<void> {
     const meta5 = await evaluate<string>(`${card5}.querySelector('.result .file-meta').textContent`);
     check('cleaned video gets a plain .mov name and no image preview', /^video-\d+\.mov · /.test(meta5) && (await evaluate<number>(`${card5}.querySelectorAll('img').length`)) === 0, meta5);
     await screenshot('5-video', '.photo-card:nth-of-type(5)');
+
+    // 7d. A synthetic HEIC photo (made-up picture data, so no browser can draw it): location shown, cleaned in place
+    // without converting, verified.
+    await pick([files.heic]);
+    check('a HEIC card appears', await waitFor(`document.querySelectorAll('.photo-card').length === 6`, 15000));
+    const card6 = `document.querySelectorAll('.photo-card')[5]`;
+    const text6 = await evaluate<string>(`${card6}.textContent`);
+    check('explains the location inside a HEIC photo', text6.includes('Shows where the photo was taken') && text6.includes('48.85837, 2.29448'), text6.slice(0, 200));
+    await evaluate(`${card6}.querySelector('.actions .button.primary').click()`);
+    check('HEIC clean verifies, without converting', await waitFor(`${card6}.querySelector('.result .verify.ok') && ${card6}.querySelector('.result').textContent.includes('not re-compressed')`, 15000));
+    const result6 = await evaluate<string>(`${card6}.querySelector('.result').textContent`);
+    const meta6 = await evaluate<string>(`${card6}.querySelector('.result .file-meta').textContent`);
+    check('cleaned HEIC keeps its type and gets a plain name', /^photo-\d+\.heic · /.test(meta6), meta6);
+    check('reminds that the picture itself can still show the place', result6.includes('buildings, streets'), result6.slice(0, 200));
+    await screenshot('6-heic', '.photo-card:nth-of-type(6)');
 
     const again = await notices();
     check('stored add-ons are reused offline (no second download notice)', again.length === 0, again.join(' | ').slice(0, 200));
