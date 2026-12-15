@@ -253,6 +253,15 @@ async function main(): Promise<void> {
     check('face detector loads and runs offline', /^(Found [1-9]|No faces found)/.test(faceStatus), faceStatus);
     await evaluate(`[...${card1}.querySelectorAll('.editor .toolbar .button')][1].click()`);
     check('a box can be added with a button', await waitFor(`${card1}.querySelectorAll('.box-list li').length === 1`, 5000));
+    // WCAG 2.2 SC 2.5.7: the box can be moved and resized with taps alone (no drag, no keys).
+    const canvasNow = `${card1}.querySelector('.editor canvas').toDataURL()`;
+    const beforeNudge = await evaluate<string>(canvasNow);
+    await evaluate(`${card1}.querySelector('.nudge-button[data-nudge="move:1,0"]').click()`);
+    const afterMove = await evaluate<string>(canvasNow);
+    await evaluate(`${card1}.querySelector('.nudge-button[data-nudge="resize:1,1"]').click()`);
+    const afterGrow = await evaluate<string>(canvasNow);
+    const nudgeSizes = await evaluate<boolean>(`[...${card1}.querySelectorAll('.nudge-button')].every((b) => b.getBoundingClientRect().width >= 48 && b.getBoundingClientRect().height >= 48 && b.getAttribute('aria-label'))`);
+    check('the box moves and grows with tap buttons alone (48 px, labelled)', afterMove !== beforeNudge && afterGrow !== afterMove && nudgeSizes);
     await evaluate(`${card1}.querySelector('.actions > .button.primary').click()`);
     await waitFor(`${card1}.querySelector('.result p')?.textContent?.length > 0`, 15000);
     await sleep(500);
@@ -323,6 +332,16 @@ async function main(): Promise<void> {
     check('the machine-translation notice shows for Arabic', await evaluate<boolean>(`document.getElementById('lang-note')?.hidden === false`));
     await load(() => s('Page.reload'));
     check('the language choice survives a reload', await waitFor(arabicShown, 10000));
+    // Coordinates in an Arabic page keep latitude first on screen (each value is its own bidi isolate).
+    await pick([files.heic]);
+    await waitFor(`document.querySelectorAll('.photo-card dd bdi').length > 0`, 15000);
+    const coordOrder = await evaluate<string>(`(() => {
+      const bdi = [...document.querySelectorAll('.photo-card dd bdi')].find((b) => b.textContent.includes('48.85837'));
+      if (!bdi) return 'no bdi';
+      const node = bdi.firstChild, text = node.textContent, at = (s) => { const r = document.createRange(); r.setStart(node, text.indexOf(s)); r.setEnd(node, text.indexOf(s) + s.length); return r.getBoundingClientRect().left; };
+      return bdi.getAttribute('dir') === 'ltr' && at('48.85837') < at('2.29448') ? '' : 'reversed';
+    })()`);
+    check('Arabic: coordinates keep latitude before longitude on screen', coordOrder === '', coordOrder);
     await screenshot('7-arabic');
     await chooseLanguage('en');
     check('switching back to English restores the page', await waitFor(`document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en' && document.getElementById('pick-button')?.textContent === 'Choose photos' && document.getElementById('lang-note')?.hidden === true`, 10000));

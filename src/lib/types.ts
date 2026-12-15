@@ -130,6 +130,8 @@ export interface C2paSummary {
 export interface FindingValue {
   label: string;
   value: string;
+  /** Developer text (for example a parser error): the app folds it under "Technical details"; the CLI prints it. */
+  technical?: boolean;
 }
 
 export type FindingId =

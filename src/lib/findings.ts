@@ -365,9 +365,9 @@ export function buildFindings(format: ImageFormat, c: CollectedMetadata): Findin
   {
     const f = new FindingBuilder();
     for (const u of c.unknownBlocks) f.add(valueLabels.parts, u);
-    for (const b of c.blocks) if (b.kind === 'mpf' || b.kind === 'xmp-extended') f.add(valueLabels.parts, b.kind === 'mpf' ? 'MPF' : 'extended XMP');
-    for (const e of c.exif) if (e.warnings.length > 0) f.add(valueLabels.parts, 'EXIF data that could not be fully read');
-    for (const x of c.xmp) if (x.warnings.length > 0) f.add(valueLabels.parts, 'XMP data that could not be fully read');
+    for (const b of c.blocks) if (b.kind === 'mpf' || b.kind === 'xmp-extended') f.add(valueLabels.parts, b.kind === 'mpf' ? 'MPF' : words.extendedXmp);
+    for (const e of c.exif) if (e.warnings.length > 0) f.add(valueLabels.parts, words.exifPartial);
+    for (const x of c.xmp) if (x.warnings.length > 0) f.add(valueLabels.parts, words.xmpPartial);
     // Fail safe: a metadata block that produced no other finding must still be
     // reported, so a file holding hidden data is never called "safe".
     if (findings.length === 0 && f.empty) {
@@ -383,7 +383,8 @@ export function buildFindings(format: ImageFormat, c: CollectedMetadata): Findin
 
   // Problems reading the file
   if (c.errors.length > 0) {
-    findings.push(make('damaged', 'medium', [{ label: valueLabels.problem, value: c.errors[0]! }], false));
+    // The parser's own message is English developer text: the app shows it only under "Technical details".
+    findings.push(make('damaged', 'medium', [{ label: valueLabels.problem, value: words.partUnreadable }, { label: valueLabels.problem, value: c.errors[0]!, technical: true }], false));
   }
   if (format === 'gif' || format === 'tiff' || format === 'unknown') {
     findings.push(make('unsupported', 'medium', [{ label: valueLabels.format, value: format.toUpperCase() }], false));

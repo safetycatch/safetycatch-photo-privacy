@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.6.0, test version. Network use: **none**.
+> Status: 0.7.0, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).
@@ -327,6 +327,8 @@ Please read these; they matter.
   file (the preview, a depth map, an HDR gain map) are kept as they are. Most
   browsers other than Safari cannot draw HEIC, so the app shows no preview
   there and cannot cover parts of such a photo; cleaning still works.
+- **Size limit:** the app opens files up to 200 MB (it holds the whole file in
+  memory). A longer phone video needs trimming first, or the command-line tool.
 - Very large photos are scaled down in the app when they are covered or
   converted, to stay within the browser's canvas limit (about 16.7 megapixels
   on iPhones); lossless cleaning keeps the original size.

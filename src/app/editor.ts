@@ -98,6 +98,18 @@ export class RedactionEditor {
       h('p', { class: 'warning-note', text: appText.facesWarning }),
       this.status,
       h('div', { class: 'canvas-wrap' }, this.canvas),
+      // Buttons that move and resize the chosen box with taps or clicks only: dragging must not be the
+      // only way for a pointer user (WCAG 2.2 SC 2.5.7 Dragging Movements).
+      h(
+        'div',
+        { class: 'toolbar nudge', role: 'group', 'aria-label': appText.boxAdjustLabel },
+        this.nudgeButton('←', appText.boxMoveLeft, 'move', -1, 0),
+        this.nudgeButton('→', appText.boxMoveRight, 'move', 1, 0),
+        this.nudgeButton('↑', appText.boxMoveUp, 'move', 0, -1),
+        this.nudgeButton('↓', appText.boxMoveDown, 'move', 0, 1),
+        this.nudgeButton('+', appText.boxGrow, 'resize', 1, 1),
+        this.nudgeButton('−', appText.boxShrink, 'resize', -1, -1),
+      ),
       this.list,
       h(
         'fieldset',
@@ -229,6 +241,33 @@ export class RedactionEditor {
       announce(fmt(appText.boxAdded, { index: this.boxes.length }));
       this.canvas.focus({ preventScroll: true });
     }
+  }
+
+  private nudgeButton(symbol: string, label: string, kind: 'move' | 'resize', dx: number, dy: number): HTMLButtonElement {
+    return h('button', {
+      type: 'button',
+      class: 'button nudge-button',
+      'aria-label': label,
+      title: label,
+      dataset: { nudge: `${kind}:${dx},${dy}` },
+      text: symbol,
+      onclick: () => this.nudge(kind, dx, dy),
+    });
+  }
+
+  /** Move or resize the chosen box (or the last one) by 5% of the shorter image side. */
+  nudge(kind: 'move' | 'resize', dx: number, dy: number): void {
+    if (this.boxes.length === 0) return;
+    if (this.selected < 0 || this.selected >= this.boxes.length) this.selected = this.boxes.length - 1;
+    const b = this.boxes[this.selected]!;
+    const step = keyboardStep(this.image.width, this.image.height) * 5;
+    const r =
+      kind === 'move'
+        ? moveRect(b, dx * step, dy * step, this.image.width, this.image.height)
+        : resizeRect(b, dx * step, dy * step, this.image.width, this.image.height);
+    Object.assign(b, r);
+    this.draw();
+    this.renderList();
   }
 
   removeSelected(): void {

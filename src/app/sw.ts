@@ -6,7 +6,7 @@
 // the first time they are used, each in its own cache, so they keep working
 // offline afterwards and survive app updates that do not change them.
 
-import { addOnCacheFor, addOnCaches, cacheName, classifyRequest, staleCaches, type AddOn } from './sw-logic.ts';
+import { addOnCacheFor, addOnCaches, cacheName, classifyRequest, freshRequests, staleCaches, type AddOn } from './sw-logic.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __AG_VERSION__: string;
@@ -20,10 +20,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await cache.addAll(__AG_CORE__);
-      await self.skipWaiting();
+      await cache.addAll(freshRequests(__AG_CORE__));
+      // No skipWaiting(): a page that is open (perhaps with a photo half done) keeps the files it started
+      // with. The new version takes over when every tab is closed, or when the person taps "Reload now".
     })(),
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: string } | null;
+  if (data?.type === 'skip-waiting') void self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {

@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- **Move and resize a box with taps alone.** Six labelled 48 px buttons under the picture (left, right, up, down, bigger, smaller) act on the chosen box, so a person who cannot drag precisely can still cover a face or a sign (WCAG 2.2 SC 2.5.7 Dragging Movements). Dragging and the keyboard keys work as before.
+- **"A new version of this app is ready. Reload now."** An update no longer takes over a page that is already open.
+
+### Fixed
+
+- **An update could break an open page.** The service worker called `skipWaiting()` on install, deleted the old files and took over the page while it still ran the old code, so a language switch could fail and fall back to English. It now waits until every tab is closed or the person taps "Reload now".
+- **The install step could store the previous release's files** from the browser's 10-minute HTTP cache; it now always asks the server (`cache: 'reload'`).
+- **Coordinates and file names in Arabic and Urdu.** "48.85837, 2.29448" showed as "2.29448 ,48.85837" (latitude and longitude visually swapped). Every value and every part of the file line is now its own bidi isolate (`<bdi>`, left to right for values without letters). The smoke test measures the rendered order in Arabic.
+- **No raw English in a translated page.** Parser errors ("read outside the file"), "extended XMP" and "EXIF data that could not be fully read" are now translated; the parser's own message is folded under "Technical details".
+- **When making the clean copy fails**, the app shows a translated message (it names low memory as the likely cause and says what to do) in an alert with an icon and an edge, not red text alone, and tells screen readers. The raw error is under "Technical details".
+- **Files over 200 MB** say so, with what to do instead (trim the video or use the command-line tool), instead of "Could not open this file." The limit is now in the README.
+- **PNG HDR chunks** `mDCV` and `cLLI` (final PNG Third Edition names) are kept as picture data; only the draft spellings `mDCv`/`cLLi` were known, so HDR PNGs got a false "other metadata" finding and lost their HDR data on cleaning.
+- Quiet controls ("Clear boxes", box chips, the remove button, the drop area) use the 3:1 border colour (were 1.55:1); checkboxes and radio buttons are 24 px (were 20 px).
+- Cleaning a video no longer makes an extra full copy of it in memory.
+
+### Checked
+
+- 216 unit tests (new `test/round4-0.7.test.ts`), 48 smoke checks in Chrome (new: tap-only box moves, coordinate order in Arabic).
+
 ## [0.6.0] - 2026-12-16
 
 ### Added

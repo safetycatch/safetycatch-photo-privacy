@@ -31,16 +31,48 @@ function severityBadge(s: Severity): HTMLElement {
   );
 }
 
+/**
+ * A data value (coordinates, a file name, a size) in its own bidi isolate. Without it, under dir="rtl"
+ * "48.85837, 2.29448" shows as "2.29448 ,48.85837" (UAX #9). Values with no letters are always left to
+ * right; others follow their own first strong letter.
+ */
+function iso(text: string): HTMLElement {
+  return h('bdi', { dir: /\p{L}/u.test(text) ? 'auto' : 'ltr', text });
+}
+
+/** Parts of a line, each isolated, joined by " · ". */
+function isoJoin(parts: readonly string[]): (HTMLElement | string)[] {
+  return parts.flatMap((p, i) => (i === 0 ? [iso(p)] : [' · ', iso(p)]));
+}
+
 function findingItem(f: Finding): HTMLLIElement {
   const values = h('dl', { class: 'values' });
-  for (const v of f.values) values.append(h('dt', { text: v.label }), h('dd', { text: v.value }));
+  const shown = f.values.filter((v) => v.technical !== true);
+  const technical = f.values.filter((v) => v.technical === true);
+  for (const v of shown) values.append(h('dt', { text: v.label }), h('dd', {}, iso(v.value)));
   return h(
     'li',
     { class: `finding sev-${f.severity}` },
     h('div', { class: 'finding-head' }, severityBadge(f.severity), h('strong', { class: 'finding-title', text: f.title })),
-    f.values.length > 0 ? values : null,
+    shown.length > 0 ? values : null,
     h('p', { class: 'finding-detail', text: f.detail }),
+    technical.length > 0 ? technicalDetails(technical.map((v) => v.value)) : null,
   );
+}
+
+/** Developer text folded away, so a translated page shows no raw English unless asked. */
+function technicalDetails(lines: readonly string[]): HTMLElement {
+  return h('details', { class: 'technical' }, h('summary', { text: appText.technicalDetails }), ...lines.map((l) => h('p', { dir: 'ltr', lang: 'en', text: l })));
+}
+
+/** A failure while making the clean copy: translated text, announced, with the raw message folded away. */
+function showFailure(result: HTMLElement, e: unknown): void {
+  clear(result);
+  result.hidden = false;
+  const raw = e instanceof Error ? e.message : '';
+  result.append(h('div', { class: 'error-box', role: 'alert' }, h('span', { class: 'error-icon', 'aria-hidden': 'true', text: '!' }), h('p', { class: 'error', text: appText.saveFailed })));
+  if (raw) result.append(technicalDetails([raw]));
+  announce(appText.saveFailed);
 }
 
 function safeBaseName(name: string): string {
@@ -82,7 +114,7 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
   });
 
   if (file.size > MAX_FILE_BYTES) {
-    card.append(h('header', { class: 'card-head' }, h('div', {}, title, h('p', { class: 'error', text: appText.readFailed })), removeBtn));
+    card.append(h('header', { class: 'card-head' }, h('div', {}, title, h('p', { class: 'error', role: 'alert', text: fmt(appText.tooLarge, { size: formatBytes(MAX_FILE_BYTES) }) })), removeBtn));
     return card;
   }
 
@@ -121,7 +153,7 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
         'div',
         { class: 'card-title' },
         title,
-        h('p', { class: 'file-meta', text: meta.join(' · ') }),
+        h('p', { class: 'file-meta' }, ...isoJoin(meta)),
         h('p', { class: `risk sev-${report.risk}` }, severityBadge(report.risk), ' ', riskSummaries[report.risk]),
       ),
       removeBtn,
@@ -265,9 +297,7 @@ export async function createPhotoCard(file: File, opts: PhotoCardOptions): Promi
         showResult(result, outFile, note, v.ok, v.problems.map((p) => p.message), v.notes, urls);
         announce(v.ok ? verifyText.ok : verifyText.failed);
       } catch (e) {
-        clear(result);
-        result.hidden = false;
-        result.append(h('p', { class: 'error', text: e instanceof Error && e.message ? e.message : appText.readFailed }));
+        showFailure(result, e);
       } finally {
         prepare.disabled = false;
         prepare.textContent = label;
@@ -306,7 +336,7 @@ function videoCard(
         'div',
         { class: 'card-title' },
         title,
-        h('p', { class: 'file-meta', text: [file.name, r.format.toUpperCase(), formatBytes(file.size)].join(' · ') }),
+        h('p', { class: 'file-meta' }, ...isoJoin([file.name, r.format.toUpperCase(), formatBytes(file.size)])),
         h('p', { class: `risk sev-${level}` }, severityBadge(level), ' ', summary),
       ),
       removeBtn,
@@ -317,7 +347,7 @@ function videoCard(
   const ul = h('ul', { class: 'findings' });
   if (r.location !== null) {
     const where = `${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)}`;
-    ul.append(h('li', { class: 'finding sev-high' }, h('div', { class: 'finding-head' }, severityBadge('high'), h('strong', { class: 'finding-title', text: `${videoText.kinds.location}: ${where}` }))));
+    ul.append(h('li', { class: 'finding sev-high' }, h('div', { class: 'finding-head' }, severityBadge('high'), h('strong', { class: 'finding-title' }, `${videoText.kinds.location}: `, iso(where)))));
   }
   for (const i of r.items) {
     if (i.kind === 'location' && r.location !== null && i.value !== undefined) continue;
@@ -353,16 +383,15 @@ function videoCard(
       const s = stripVideo(bytes);
       const v = verifyVideo(s.bytes);
       const name = neutral.checked ? `video-${opts.index}.${ext}` : `${safeBaseName(file.name)}-clean.${ext}`;
-      const outFile = new File([new Uint8Array(s.bytes)], name, { type: r.format === 'mov' ? 'video/quicktime' : 'video/mp4' });
+      // No extra copy of a video that may be hundreds of megabytes (the bytes are a plain ArrayBuffer).
+      const outFile = new File([s.bytes as Uint8Array<ArrayBuffer>], name, { type: r.format === 'mov' ? 'video/quicktime' : 'video/mp4' });
       const notes: string[] = [videoText.datesNote];
       if (s.locationTrack) notes.push(videoText.locationTrackNote);
       if (v.remaining.some((i) => i.kind === 'text-track')) notes.push(videoText.textTrackNote);
       showResult(result, outFile, videoText.cleaned, v.ok, v.remaining.map(videoItemText), notes, urls, false);
       announce(v.ok ? verifyText.ok : verifyText.failed);
     } catch (e) {
-      clear(result);
-      result.hidden = false;
-      result.append(h('p', { class: 'error', text: e instanceof Error && e.message ? e.message : appText.readFailed }));
+      showFailure(result, e);
     } finally {
       prepare.disabled = false;
     }
@@ -401,7 +430,7 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
   result.append(
     h('h3', { text: appText.resultHeading }),
     ...(image ? [resultImage(file, urls)] : []),
-    h('p', { class: 'file-meta', text: `${file.name} · ${formatBytes(file.size)}` }),
+    h('p', { class: 'file-meta' }, ...isoJoin([file.name, formatBytes(file.size)])),
     h('p', { text: note }),
     status,
     h('div', { class: 'toolbar' }, saveBtn, shareBtn),

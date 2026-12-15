@@ -47,6 +47,10 @@ const PNG_IMAGE_CHUNKS: ReadonlySet<string> = new Set([
   'bKGD',
   'pHYs',
   'cICP',
+  // HDR chunks: final PNG Third Edition names (W3C Recommendation, June 2025, sections 11.3.2.7-8)
+  // and the draft spellings some older encoders wrote.
+  'mDCV',
+  'cLLI',
   'mDCv',
   'cLLi',
   'acTL',

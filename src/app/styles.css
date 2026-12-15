@@ -203,7 +203,7 @@ a {
 }
 
 .button.subtle {
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--text);
 }
 
@@ -215,7 +215,7 @@ a {
 .dropzone {
   margin: 1rem 0 0.5rem;
   padding: 1.5rem 1rem;
-  border: 2px dashed var(--border);
+  border: 2px dashed var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
   text-align: center;
@@ -282,7 +282,7 @@ a {
 .icon-button {
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border-strong);
   border-radius: 50%;
   background: transparent;
   color: var(--text);
@@ -410,8 +410,8 @@ a {
 
 .check input,
 .radio input {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 24px;
+  height: 24px;
   margin-top: 0.15rem;
   flex: none;
 }
@@ -464,7 +464,7 @@ a {
 .chip {
   min-height: 44px;
   padding: 0.25rem 0.75rem;
-  border: 2px solid var(--border);
+  border: 2px solid var(--border-strong);
   border-radius: 999px;
   background: var(--bg);
   color: var(--text);
@@ -508,6 +508,70 @@ a {
 .error {
   color: var(--sev-high);
   font-weight: 600;
+}
+
+/* A failure is shown with an icon and an edge, not by colour alone. */
+.error-box {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-inline-start: 6px solid var(--sev-high-line, var(--sev-high));
+  border-radius: 8px;
+}
+
+.error-box .error {
+  margin: 0;
+}
+
+.error-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--sev-high);
+  color: #fff;
+  font-weight: 700;
+}
+
+details.technical {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted, inherit);
+}
+
+details.technical summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* "Move or resize the chosen box": tap targets for people who cannot drag. */
+.toolbar.nudge .nudge-button {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.update-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.update-note p {
+  margin: 0;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -9,6 +9,8 @@ import { createPhotoCard } from './photo-card.ts';
 
 let counter = 0;
 let offlineReady = false;
+let waitingWorker: ServiceWorker | null = null;
+let reloading = false;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -75,11 +77,54 @@ function setUpPicker(): void {
   window.addEventListener('drop', (e) => e.preventDefault());
 }
 
+/**
+ * A new version is installed and waiting. It is not forced on the page (the
+ * person may be halfway through a photo): a note offers "Reload now".
+ */
+function showUpdateNote(waiting: ServiceWorker): void {
+  waitingWorker = waiting;
+  let note = document.getElementById('update-note');
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'update-note';
+    note.className = 'update-note';
+    note.setAttribute('role', 'status');
+    const text = document.createElement('p');
+    text.id = 'update-text';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'update-now';
+    button.className = 'button';
+    button.addEventListener('click', () => {
+      reloading = true;
+      waitingWorker?.postMessage({ type: 'skip-waiting' });
+    });
+    note.append(text, button);
+    document.getElementById('main')?.prepend(note);
+  }
+  refreshText();
+}
+
 function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) location.reload();
+  });
   navigator.serviceWorker
     .register('./sw.js', { scope: './' })
-    .then(() => navigator.serviceWorker.ready)
+    .then((registration) => {
+      const check = (): void => {
+        if (registration.waiting && navigator.serviceWorker.controller) showUpdateNote(registration.waiting);
+      };
+      check();
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'installed') check();
+        });
+      });
+      return navigator.serviceWorker.ready;
+    })
     .then(() => {
       offlineReady = true;
       refreshText();
@@ -95,6 +140,10 @@ function refreshText(): void {
   if (version) version.textContent = fmt(appText.versionLabel, { version: VERSION });
   const offline = document.getElementById('offline-status');
   if (offline) offline.textContent = offlineReady ? appText.offlineReady : '';
+  const updateText = document.getElementById('update-text');
+  if (updateText) updateText.textContent = appText.updateReady;
+  const updateNow = document.getElementById('update-now');
+  if (updateNow) updateNow.textContent = appText.updateNow;
 }
 
 /** Show the machine-translation notice for languages not yet checked by a native speaker. */

@@ -226,6 +226,10 @@ export const words = {
   c2paIdentity: 'creator identity details',
   c2paIngredients: '{count} earlier version(s) or ingredient(s)',
   notReadable: 'not readable',
+  extendedXmp: 'extended XMP',
+  exifPartial: 'EXIF data that could not be fully read',
+  xmpPartial: 'XMP data that could not be fully read',
+  partUnreadable: 'Part of the file could not be read.',
 } as const;
 
 /** What Content Credentials do and do not prove. Shown with every credential result. */
@@ -508,6 +512,18 @@ export const appText = {
   languageLabel: 'Language',
   languageMachine: 'This translation was made by a computer and has not yet been checked by a native speaker.',
   versionLabel: 'Version {version}',
+  tooLarge: 'This file is larger than {size}, the most this app can open. For a long video, trim it first or use the command-line tool on a computer.',
+  saveFailed: 'Could not make the cleaned copy. The device may be short of memory: close other apps or tabs and try again.',
+  technicalDetails: 'Technical details',
+  updateReady: 'A new version of this app is ready.',
+  updateNow: 'Reload now',
+  boxAdjustLabel: 'Move or resize the chosen box',
+  boxMoveLeft: 'Move box left',
+  boxMoveRight: 'Move box right',
+  boxMoveUp: 'Move box up',
+  boxMoveDown: 'Move box down',
+  boxGrow: 'Make box bigger',
+  boxShrink: 'Make box smaller',
 } as const;
 
 type Strings<T> = { readonly [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
