@@ -7,6 +7,8 @@
   --text: #1b1f23;
   --muted: #4a535c;
   --border: #c9d1d6;
+  /* Borders of controls people must find (WCAG 1.4.11: 3:1 against the page). */
+  --border-strong: #6b7782;
   --brand: #0b5d5b;
   --brand-text: #ffffff;
   --focus: #0b57d0;
@@ -32,6 +34,7 @@
     --text: #eef1f2;
     --muted: #b8c2c8;
     --border: #3a4549;
+    --border-strong: #7d8a96;
     --brand: #4fb3ae;
     --brand-text: #08201f;
     --focus: #8ab4f8;
@@ -146,6 +149,32 @@ a {
 
 .tagline {
   margin: 0.25rem 0 0;
+}
+
+/* Language picker */
+.lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.lang select {
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.lang-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .button {

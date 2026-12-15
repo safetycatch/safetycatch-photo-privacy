@@ -17,7 +17,7 @@ Credentials offline. This is what comes next.
 - **Freehand brush** for irregular areas (signs, tattoos), in addition to boxes.
 - **Crop check:** compare the hidden preview with the main picture and say
   "the hidden preview shows more than your photo" when they differ.
-- **Translations** (marked "machine translation, needs native review" until checked).
+- **Native review of the seven machine translations** (es, fr, pt, ar, hi, ur, id; shipped in 0.6.0, marked "machine translation, needs native review" until checked). More languages after that.
 
 ### 0.3 — HEIC and more formats
 - Done in 0.3.0: **lossless HEIC/AVIF cleaning** in place (Exif, XMP, Content
@@ -58,7 +58,7 @@ Credentials offline. This is what comes next.
 
 | Tool | What it is | What we do differently | Ideas we took or noted |
 |---|---|---|---|
-| [ExifCleaner](https://github.com/szTheory/exifcleaner) (MIT, Electron + ExifTool, active Nov 2026) | Desktop drag-and-drop cleaner, batch, verifies cleaned files before overwriting (v4.8), optional "preserve orientation", 25 languages | Runs in the browser and on phones (PWA) plus a CLI; no ExifTool/Perl; our own lossless parsers; allow-list `verify`; redaction; Content Credentials | Verify after cleaning (done). Orientation handling (done, by default). Many languages (roadmap). We deliberately do **not** copy original file timestamps, which can reveal when a photo was taken. |
+| [ExifCleaner](https://github.com/szTheory/exifcleaner) (MIT, Electron + ExifTool, active Nov 2026) | Desktop drag-and-drop cleaner, batch, verifies cleaned files before overwriting (v4.8), optional "preserve orientation", 25 languages | Runs in the browser and on phones (PWA) plus a CLI; no ExifTool/Perl; our own lossless parsers; allow-list `verify`; redaction; Content Credentials | Verify after cleaning (done). Orientation handling (done, by default). Eight languages since 0.6.0 (seven machine-translated, awaiting review). We deliberately do **not** copy original file timestamps, which can reveal when a photo was taken. |
 | [Scrambled Exif](https://gitlab.com/juanitobananas/scrambled-exif) (GPL-3.0, Android, active Oct 2026) | Removes metadata from the share sheet and renames files; the author warns users not to rely on it blindly | Cross-platform PWA + CLI; explains *what* is removed first; verifies after cleaning | Plain file names (done: app default, CLI `--rename`). Share-sheet flow (roadmap: share target). Honest warnings (done: Limitations). |
 | [mat2](https://github.com/jvoisin/mat2) (LGPL-3.0, Python) | Broad-format cleaner (images, audio, office, PDF); "lightweight" mode keeps data intact but may leave metadata; warns that an empty `--show` does not prove a file is clean | Focus on photos; lossless by default and redraw only when needed; our `verify` addresses the same warning with an allow-list instead of a block-list | Separate "lossless" and "redraw" paths (done). Office/PDF belong to other SafetyCatch tools. |
 | [Image Scrubber](https://github.com/everestpipkin/image-scrubber) (MIT, web, last commit 2020) | Protest-photo anonymizer: paint tool and "blur" with pixel shuffling and noise; offline by airplane mode or by downloading the files; scales images over 2500 px down | Real offline install (service worker), automatic face finding, solid-fill default, no downscaling for lossless cleaning, Content Credentials | Its author also recommends solid paint over blur for sensitive details (we agree and made it the default). Freehand brush (roadmap). |

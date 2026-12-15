@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Added
+
+- **Eight interface languages.** The app is now available in English, Spanish, French, Portuguese, Arabic, Hindi, Urdu and Indonesian, the same set as the SafetyCatch scam checker. It starts in the browser's language (or the saved choice) and has a language picker in the header; Arabic and Urdu set `dir="rtl"` (the layout already used logical CSS properties). Everything the app shows is translated, including the library's findings, verify and clean messages, and video notes. Only the two-letter language code is stored (local storage).
+- **The seven non-English catalogs are machine translations awaiting native review.** Each file says so, and the app shows a notice under the picker for them.
+- Each language is a separate file loaded only when chosen; the service worker stores them with the core app, so a language works offline.
+
+### Changed
+
+- All app text comes from one typed catalog (`PhotoCatalog` in `src/lib/messages.ts`); `applyCatalog` copies a translation over the English objects. The command line never calls it and stays English.
+- The language picker has a 3:1 border (`--border-strong`) and a 44 px target.
+
+### Checked
+
+- 206 tests (33 new in `test/i18n-0.6.test.ts`): every catalog has every key and the same placeholders, is really translated (Arabic, Urdu and Hindi checked by script), keeps the product name, carries the review notice; no English literal is set by the view code and every text in `index.html` is marked for translation; colour pairs of both themes meet WCAG (text 4.5:1, control borders and focus 3:1, badge text 4.5:1).
+- Browser smoke 46/46 (4 new): switching to Arabic sets `dir=rtl` and translates the headings, the choice survives a reload, and switching back restores English.
+
 ## [0.5.1] - 2026-12-15
 
 Design fixes from the third audit's design review.

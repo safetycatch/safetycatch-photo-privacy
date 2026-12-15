@@ -32,6 +32,7 @@ import { box, text, video } from '../test/helpers/video.ts';
 import { buildHeifFile, exifItem, pictureBytes } from '../test/helpers/heif.ts';
 import { encodePng } from './icons.ts';
 import { makeSignedJpeg } from '../test/helpers/signed-photo.ts';
+import { ar } from '../src/lib/i18n/ar.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -312,6 +313,19 @@ async function main(): Promise<void> {
 
     const again = await notices();
     check('stored add-ons are reused offline (no second download notice)', again.length === 0, again.join(' | ').slice(0, 200));
+
+    // 7b. Languages: the picker switches the page to Arabic (right-to-left), the choice survives a reload, and English comes back.
+    const chooseLanguage = (code: string): Promise<boolean> =>
+      evaluate<boolean>(`(() => { const s = document.getElementById('lang-select'); s.value = ${JSON.stringify(code)}; s.dispatchEvent(new Event('change')); return true; })()`);
+    const arabicShown = `document.documentElement.dir === 'rtl' && document.documentElement.lang === 'ar' && document.querySelector('.tagline')?.textContent === ${JSON.stringify(ar.appText.tagline)} && document.getElementById('about-title')?.textContent === ${JSON.stringify(ar.appText.aboutHeading)}`;
+    await chooseLanguage('ar');
+    check('switching to Arabic sets dir=rtl and translates the headings', await waitFor(arabicShown, 10000));
+    check('the machine-translation notice shows for Arabic', await evaluate<boolean>(`document.getElementById('lang-note')?.hidden === false`));
+    await load(() => s('Page.reload'));
+    check('the language choice survives a reload', await waitFor(arabicShown, 10000));
+    await screenshot('7-arabic');
+    await chooseLanguage('en');
+    check('switching back to English restores the page', await waitFor(`document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en' && document.getElementById('pick-button')?.textContent === 'Choose photos' && document.getElementById('lang-note')?.hidden === true`, 10000));
 
     // 8. Network and console hygiene.
     const requests = cdp.events.filter((e) => e.method === 'Network.requestWillBeSent').map((e) => String((e.params['request'] as Json)['url']));

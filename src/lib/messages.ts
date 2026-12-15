@@ -2,6 +2,11 @@
 // English is the source language. Keep sentences short and plain: aim for a
 // 12-year-old's reading level, say what happened, why it matters, what to do.
 // Placeholders look like {name} and are filled by fmt().
+//
+// The app shows other languages by copying a translated catalog over these
+// objects once (applyCatalog). Code reads the objects when it runs, so library
+// messages (verify, strip, findings) follow the chosen language too. The
+// command line never calls applyCatalog and stays English.
 
 import type { FindingId, Severity } from './types.ts';
 
@@ -326,11 +331,11 @@ export const stripText = {
   removedTrailing: 'Removed {size} of extra data after the picture ({kind}).',
 } as const;
 
-export const nothingFoundNote =
+export let nothingFoundNote =
   'Remember: the picture itself can still show private things, like faces, house numbers, street signs, screens or documents.';
 
 /** Shown after every cleaned copy (app and command line). Evidence: arXiv 2504.19373 (2025). */
-export const visibleContentNote =
+export let visibleContentNote =
   'The picture itself still shows what it shows. Computer programs can now often guess where a photo was taken from buildings, streets, plants or the view from a window, with no hidden data at all. If the place must stay private, crop to the subject or cover those parts.';
 
 export const cliText = {
@@ -500,5 +505,62 @@ export const appText = {
   networkNote: 'Network use: none. This app works offline and never uploads your photos.',
   offlineReady: 'Ready to work offline. Face finding and credential checks download once, the first time you use them.',
   footerLicense: 'Open source (Apache-2.0).',
+  languageLabel: 'Language',
+  languageMachine: 'This translation was made by a computer and has not yet been checked by a native speaker.',
   versionLabel: 'Version {version}',
 } as const;
+
+type Strings<T> = { readonly [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
+
+/** Everything the app shows, in one language. Translations live in src/lib/i18n/. */
+export interface PhotoCatalog {
+  severityLabels: Strings<typeof severityLabels>;
+  riskSummaries: Strings<typeof riskSummaries>;
+  findingText: Strings<typeof findingText>;
+  valueLabels: Strings<typeof valueLabels>;
+  words: Strings<typeof words>;
+  c2paText: Strings<typeof c2paText>;
+  kindLabels: Readonly<Record<string, string>>;
+  kindShortLabels: Readonly<Record<string, string>>;
+  verifyText: Strings<typeof verifyText>;
+  stripText: Strings<typeof stripText>;
+  videoText: Strings<typeof videoText>;
+  notes: { readonly nothingFound: string; readonly visibleContent: string };
+  /** The product name (title) is never translated. */
+  appText: Strings<Omit<typeof appText, 'title'>>;
+}
+
+const GROUPS = {
+  severityLabels,
+  riskSummaries,
+  findingText,
+  valueLabels,
+  words,
+  c2paText,
+  kindLabels,
+  kindShortLabels,
+  verifyText,
+  stripText,
+  videoText,
+  appText,
+} as const;
+
+const ENGLISH: PhotoCatalog = structuredClone({
+  ...GROUPS,
+  notes: { nothingFound: nothingFoundNote, visibleContent: visibleContentNote },
+});
+delete (ENGLISH.appText as { title?: string }).title;
+
+/** The English source catalog (a copy, unaffected by applyCatalog). */
+export function englishCatalog(): PhotoCatalog {
+  return ENGLISH;
+}
+
+/** Make every message come from `catalog`. Pass englishCatalog() to go back. */
+export function applyCatalog(catalog: PhotoCatalog): void {
+  for (const name of Object.keys(GROUPS) as (keyof typeof GROUPS)[]) {
+    Object.assign(GROUPS[name] as object, structuredClone(catalog[name]));
+  }
+  nothingFoundNote = catalog.notes.nothingFound;
+  visibleContentNote = catalog.notes.visibleContent;
+}

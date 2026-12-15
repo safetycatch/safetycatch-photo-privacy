@@ -2,10 +2,13 @@
 
 import { appText, fmt } from '../lib/messages.ts';
 import { VERSION } from '../version.ts';
+import { localeInfo, LOCALES } from '../lib/i18n/locales.ts';
 import { announce } from './dom.ts';
+import { applyStaticText, saveLocale, startLocale, useLocale } from './i18n.ts';
 import { createPhotoCard } from './photo-card.ts';
 
 let counter = 0;
+let offlineReady = false;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -78,15 +81,56 @@ function registerServiceWorker(): void {
     .register('./sw.js', { scope: './' })
     .then(() => navigator.serviceWorker.ready)
     .then(() => {
-      const el = document.getElementById('offline-status');
-      if (el) el.textContent = appText.offlineReady;
+      offlineReady = true;
+      refreshText();
     })
     .catch(() => {
       /* The app still works online without a service worker. */
     });
 }
 
-function boot(): void {
+/** Text that the page sets itself (not marked with data-i18n). */
+function refreshText(): void {
+  const version = document.getElementById('version');
+  if (version) version.textContent = fmt(appText.versionLabel, { version: VERSION });
+  const offline = document.getElementById('offline-status');
+  if (offline) offline.textContent = offlineReady ? appText.offlineReady : '';
+}
+
+/** Show the machine-translation notice for languages not yet checked by a native speaker. */
+function showLanguageNote(code: string): void {
+  const note = document.getElementById('lang-note');
+  if (note) note.hidden = localeInfo(code)?.reviewed !== false;
+}
+
+function setUpLanguagePicker(current: string): void {
+  const select = byId<HTMLSelectElement>('lang-select');
+  for (const l of LOCALES) {
+    const option = document.createElement('option');
+    option.value = l.code;
+    option.lang = l.code;
+    option.dir = l.dir;
+    option.textContent = l.name;
+    option.selected = l.code === current;
+    select.append(option);
+  }
+  select.addEventListener('change', () => {
+    const code = select.value;
+    saveLocale(code);
+    // Photos already on screen keep the language they were checked in; new
+    // ones, and the page around them, use the new language.
+    void useLocale(code).then((applied) => {
+      applyStaticText();
+      refreshText();
+      showLanguageNote(applied);
+    });
+  });
+  showLanguageNote(current);
+}
+
+async function boot(): Promise<void> {
+  const lang = await useLocale(startLocale());
+  applyStaticText();
   // Never run inside a frame of another page: that page could cover the screen
   // and trick someone into picking or sharing a photo. Hosts that support
   // headers also send frame-ancestors 'none'; this check covers hosts that
@@ -96,11 +140,11 @@ function boot(): void {
     if (main) main.textContent = appText.framed;
     return;
   }
-  const version = document.getElementById('version');
-  if (version) version.textContent = fmt(appText.versionLabel, { version: VERSION });
+  refreshText();
+  setUpLanguagePicker(lang);
   setUpPicker();
   registerServiceWorker();
 }
 
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-else boot();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => void boot());
+else void boot();

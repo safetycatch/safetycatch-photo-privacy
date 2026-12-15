@@ -18,41 +18,46 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">{{appText.skipLink}}</a>
+  <a class="skip-link" href="#main" data-i18n="skipLink">{{appText.skipLink}}</a>
   <header class="site-header">
     <div class="brand">
       <img src="icons/icon.svg" alt="" width="40" height="40">
       <h1>{{appText.title}}</h1>
     </div>
-    <p class="tagline">{{appText.tagline}}</p>
+    <p class="tagline" data-i18n="tagline">{{appText.tagline}}</p>
+    <div class="lang">
+      <label for="lang-select" data-i18n="languageLabel">{{appText.languageLabel}}</label>
+      <select id="lang-select"></select>
+      <p id="lang-note" class="lang-note" data-i18n="languageMachine" hidden>{{appText.languageMachine}}</p>
+    </div>
   </header>
   <main id="main">
     <section class="picker" aria-labelledby="pick-title">
-      <h2 id="pick-title" class="visually-hidden">{{appText.pickTitle}}</h2>
-      <div id="dropzone" class="dropzone" role="group" aria-label="{{appText.dropLabel}}">
-        <button id="pick-button" type="button" class="button primary large">{{appText.pickButton}}</button>
-        <p class="drop-hint">{{appText.dropHint}}</p>
+      <h2 id="pick-title" class="visually-hidden" data-i18n="pickTitle">{{appText.pickTitle}}</h2>
+      <div id="dropzone" class="dropzone" role="group" aria-label="{{appText.dropLabel}}" data-i18n-label="dropLabel">
+        <button id="pick-button" type="button" class="button primary large" data-i18n="pickButton">{{appText.pickButton}}</button>
+        <p class="drop-hint" data-i18n="dropHint">{{appText.dropHint}}</p>
         <input id="file-input" class="visually-hidden" type="file" accept="image/*,.heic,.heif,.avif,video/mp4,video/quicktime,.mov,.mp4,.m4v,.3gp" multiple tabindex="-1" aria-hidden="true">
       </div>
-      <p class="privacy">{{appText.privacyNote}}</p>
+      <p class="privacy" data-i18n="privacyNote">{{appText.privacyNote}}</p>
     </section>
-    <section id="photos" class="photos" aria-label="{{appText.photosLabel}}"></section>
+    <section id="photos" class="photos" aria-label="{{appText.photosLabel}}" data-i18n-label="photosLabel"></section>
     <section class="about" aria-labelledby="about-title">
-      <h2 id="about-title">{{appText.aboutHeading}}</h2>
-      <p>{{appText.aboutIntro}}</p>
-      <h3>{{appText.aboutLimitsHeading}}</h3>
+      <h2 id="about-title" data-i18n="aboutHeading">{{appText.aboutHeading}}</h2>
+      <p data-i18n="aboutIntro">{{appText.aboutIntro}}</p>
+      <h3 data-i18n="aboutLimitsHeading">{{appText.aboutLimitsHeading}}</h3>
       <ul>
-        <li>{{appText.aboutLimits1}}</li>
-        <li>{{appText.aboutLimits2}}</li>
-        <li>{{appText.aboutLimits3}}</li>
-        <li>{{appText.aboutLimits4}}</li>
-        <li>{{appText.aboutLimits5}}</li>
+        <li data-i18n="aboutLimits1">{{appText.aboutLimits1}}</li>
+        <li data-i18n="aboutLimits2">{{appText.aboutLimits2}}</li>
+        <li data-i18n="aboutLimits3">{{appText.aboutLimits3}}</li>
+        <li data-i18n="aboutLimits4">{{appText.aboutLimits4}}</li>
+        <li data-i18n="aboutLimits5">{{appText.aboutLimits5}}</li>
       </ul>
     </section>
   </main>
   <footer class="site-footer">
-    <p>{{appText.networkNote}}</p>
-    <p><span id="offline-status"></span> <span id="version"></span> · {{appText.footerLicense}}</p>
+    <p data-i18n="networkNote">{{appText.networkNote}}</p>
+    <p><span id="offline-status"></span> <span id="version"></span> · <span data-i18n="footerLicense">{{appText.footerLicense}}</span></p>
   </footer>
   <div id="live" class="visually-hidden" role="status" aria-live="polite"></div>
   <noscript><p class="noscript">{{appText.noscript}}</p></noscript>

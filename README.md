@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.5.1, test version. Network use: **none**.
+> Status: 0.6.0, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).
@@ -26,6 +26,14 @@ things online, people photographing protests, journalists protecting a source,
 people who are being stalked or harassed, and anyone who simply wants to know
 what their photos say about them. The text is written for a 12-year-old reader;
 no technical knowledge is needed.
+
+**Languages.** The app speaks English, Spanish, French, Portuguese, Arabic,
+Hindi, Urdu and Indonesian (the same eight as the SafetyCatch scam checker).
+It starts in your browser's language and has a picker at the top; Arabic and
+Urdu are shown right to left. **Only English was written by a person. The other
+seven are machine translations that no native speaker has checked yet**, and
+the app says so under the picker. Corrections are very welcome (files in
+`src/lib/i18n/`). The command line stays in English.
 
 ## What photos can reveal
 
@@ -282,7 +290,9 @@ no analytics, no accounts and no remote code.
   start-up, and the credential checker runs with all of its network features
   (remote manifests, certificate revocation checks) switched off.
 
-Permissions: none (no camera, microphone or location access).
+Permissions: none (no camera, microphone or location access). The only thing
+the app stores for itself is your language choice (a two-letter code in the
+browser's local storage).
 
 ## Limitations
 
