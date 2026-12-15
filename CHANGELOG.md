@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-15
+
+Design fixes from the third audit's design review.
+
+### Changed
+
+- **Severity is visible in dark mode.** The coloured edge of each finding used the light-theme colours, which were 1.3:1 to 2.7:1 against the dark card. Dark mode now has its own edge colours (7:1 and above); the words in each badge still carry the level.
+- **Same focus colour as the other SafetyCatch apps** (blue, amber was used before), 3:1 or more on every background.
+- Findings and the skip link use logical CSS properties, so the layout is ready for right-to-left languages.
+
+### Checked
+
+- 173 tests (3 new in `test/design-0.5.test.ts`).
+
 ## [0.5.0] - 2026-12-15
 
 Fixes from the third audit (a multi-agent review of the code against what other tools and the specifications allow).
