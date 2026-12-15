@@ -92,14 +92,15 @@ const videoItemLine = (i: VideoItem): string => `${videoText.kinds[i.kind]}${i.v
 
 export function renderVideoInspect(filePath: string, size: number, r: VideoReport): string {
   const out: string[] = [fmt(cliText.fileHeader, { path: safe(filePath), format: r.format.toUpperCase(), size: formatBytes(size) })];
-  const level = r.location !== null || r.locationTrack ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
+  const level = r.location !== null || r.locationTrack || r.items.some((i) => i.kind === 'location') ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
   const summary = level === 'high' ? videoText.riskHigh : r.items.length > 0 ? videoText.riskMedium : videoText.riskNone;
   out.push(`  ${fmt(cliText.riskLine, { label: severityLabels[level], summary })}`);
   if (r.location !== null) out.push(`  [${severityLabels.high.toUpperCase()}]     ${videoText.kinds.location}: ${r.location.latitude.toFixed(5)}, ${r.location.longitude.toFixed(5)}`);
   for (const i of r.items) out.push(...wrap(videoItemLine(i), '    '));
   if (r.locationTrack) out.push(...wrap(videoText.locationTrackNote, '  '));
+  if (r.items.some((i) => i.kind === 'text-track')) out.push(...wrap(videoText.textTrackNote, '  '));
   if (!r.complete) out.push(...wrap(videoText.incomplete, '  '));
-  if (r.items.some((i) => i.kind !== 'location-track')) out.push(`  ${fmt(cliText.previewsHint, { cli: CLI_NAME })}`);
+  if (r.items.some((i) => i.kind !== 'location-track' && i.kind !== 'text-track')) out.push(`  ${fmt(cliText.previewsHint, { cli: CLI_NAME })}`);
   return out.join('\n');
 }
 
@@ -110,6 +111,7 @@ export function renderVideoStrip(output: string, r: VideoStripResult, v: VideoVe
   out.push(...wrap(videoText.cleaned, '  '));
   out.push(...wrap(videoText.datesNote, '  '));
   if (r.locationTrack) out.push(...wrap(videoText.locationTrackNote, '  '));
+  if (v.remaining.some((i) => i.kind === 'text-track')) out.push(...wrap(videoText.textTrackNote, '  '));
   out.push(...wrap(v.ok ? verifyText.ok : verifyText.failed, '  '));
   for (const i of v.remaining) out.push(...wrap(videoItemLine(i), '    '));
   return out.join('\n');

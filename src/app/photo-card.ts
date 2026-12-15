@@ -294,7 +294,7 @@ function videoCard(
   opts: PhotoCardOptions,
 ): HTMLElement {
   title.textContent = fmt(videoText.heading, { index: opts.index });
-  const level: Severity = r.location !== null || r.locationTrack ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
+  const level: Severity = r.location !== null || r.locationTrack || r.items.some((i) => i.kind === 'location') ? 'high' : r.items.length > 0 || !r.complete ? 'medium' : 'safe';
   const summary = level === 'high' ? videoText.riskHigh : r.items.length > 0 ? videoText.riskMedium : videoText.riskNone;
   const ext = r.format === 'mov' ? 'mov' : 'mp4';
   card.append(
@@ -320,13 +320,14 @@ function videoCard(
     ul.append(h('li', { class: 'finding sev-high' }, h('div', { class: 'finding-head' }, severityBadge('high'), h('strong', { class: 'finding-title', text: `${videoText.kinds.location}: ${where}` }))));
   }
   for (const i of r.items) {
-    if (i.kind === 'location') continue;
-    const sev: Severity = i.kind === 'location-track' ? 'high' : i.kind === 'xmp' || i.kind === 'device' ? 'medium' : 'low';
+    if (i.kind === 'location' && r.location !== null && i.value !== undefined) continue;
+    const sev: Severity = i.kind === 'location-track' || i.kind === 'location' ? 'high' : i.kind === 'xmp' || i.kind === 'device' || i.kind === 'hidden' || i.kind === 'text-track' ? 'medium' : 'low';
     ul.append(h('li', { class: `finding sev-${sev}` }, h('div', { class: 'finding-head' }, severityBadge(sev), h('strong', { class: 'finding-title', text: videoItemText(i) }))));
   }
   if (ul.childElementCount > 0) reveals.append(ul);
   else reveals.append(h('p', { text: videoText.riskNone }));
   if (r.locationTrack) reveals.append(h('p', { class: 'note', text: videoText.locationTrackNote }));
+  if (r.items.some((i) => i.kind === 'text-track')) reveals.append(h('p', { class: 'note', text: videoText.textTrackNote }));
   if (!r.complete) reveals.append(h('p', { class: 'error', text: videoText.incomplete }));
   card.append(reveals);
 
@@ -355,6 +356,7 @@ function videoCard(
       const outFile = new File([new Uint8Array(s.bytes)], name, { type: r.format === 'mov' ? 'video/quicktime' : 'video/mp4' });
       const notes: string[] = [videoText.datesNote];
       if (s.locationTrack) notes.push(videoText.locationTrackNote);
+      if (v.remaining.some((i) => i.kind === 'text-track')) notes.push(videoText.textTrackNote);
       showResult(result, outFile, videoText.cleaned, v.ok, v.remaining.map(videoItemText), notes, urls, false);
       announce(v.ok ? verifyText.ok : verifyText.failed);
     } catch (e) {

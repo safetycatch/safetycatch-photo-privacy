@@ -28,7 +28,7 @@ import { c2paStore } from '../test/helpers/c2pa.ts';
 import { richExif } from '../test/helpers/tiff.ts';
 import { richXmp } from '../test/helpers/xmp.ts';
 import { drawFace } from '../test/helpers/drawn-face.ts';
-import { iphone } from '../test/helpers/video.ts';
+import { box, text, video } from '../test/helpers/video.ts';
 import { buildHeifFile, exifItem, pictureBytes } from '../test/helpers/heif.ts';
 import { encodePng } from './icons.ts';
 import { makeSignedJpeg } from '../test/helpers/signed-photo.ts';
@@ -93,7 +93,8 @@ async function main(): Promise<void> {
       video: path.join(browser.work, 'phone-video.mov'),
       heic: path.join(browser.work, 'phone-photo.heic'),
     };
-    writeFileSync(files.video, iphone());
+    // an iPhone-style video with two boxes players do not read (a maker trailer and a GPS log)
+    writeFileSync(files.video, video({ meta: true, xmp: true, top: [box('sefd', text('MAKER-TRAILER')), box('gps0', text('GPSLOG'))] }));
     writeFileSync(
       files.heic,
       buildHeifFile({ items: [{ id: 1, type: 'hvc1', data: pictureBytes(4000) }, { id: 2, type: 'Exif', data: exifItem(richExif({ orientation: 6 })) }], refs: [['cdsc', 2, 1]] }).bytes,
@@ -287,6 +288,7 @@ async function main(): Promise<void> {
     const card5 = `document.querySelectorAll('.photo-card')[4]`;
     const text5 = await evaluate<string>(`${card5}.textContent`);
     check('explains where the video was recorded', text5.includes('Video 5') && text5.includes('Where it was recorded') && text5.includes('51.50070, -0.12460') && text5.includes('iPhone 16 Pro'), text5.slice(0, 200));
+    check('names the boxes players do not read', text5.includes('Data in a place players do not read') && text5.split('Where it was recorded').length === 3);
     await evaluate(`${card5}.querySelector('.actions .button.primary').click()`);
     check('video clean verifies', await waitFor(`${card5}.querySelector('.result .verify.ok')`, 15000));
     const meta5 = await evaluate<string>(`${card5}.querySelector('.result .file-meta').textContent`);

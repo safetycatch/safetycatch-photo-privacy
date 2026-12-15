@@ -14,7 +14,7 @@ It comes as:
 Both use the same small library (`src/lib/`), written in TypeScript with
 parsers we wrote ourselves and test heavily against broken and hostile files.
 
-> Status: 0.3.0, test version. Network use: **none**.
+> Status: 0.4.0, test version. Network use: **none**.
 >
 > **Try it now:** <https://safetycatch.github.io/safetycatch-photo-privacy/>
 > (open it on a phone or computer; your photos stay on your device).
@@ -87,20 +87,35 @@ Photo is a MOV) and remove these details:
 - **without re-compressing the video**: each of those boxes is renamed to
   `free` (a box every player skips) and filled with zeros. The picture and
   sound bytes are not touched, and the file keeps its exact size;
+- since 0.4.0, **everything a player does not need** at the top of the file,
+  inside the movie header and inside each track: boxes the tool does not know
+  (cameras keep GPS logs and maker data in boxes such as `gps0`, `gdat`,
+  `gsen` or the Samsung `sefd` trailer), makers' own `uuid` boxes, and
+  `free` / `skip` padding that is not empty. Before anything is overwritten
+  the tool reads the tables that say where the picture and sound are stored.
+  If any of it lies inside a box that would be overwritten, the video is
+  **refused and left unchanged**, never damaged;
 - then the copy is read back and checked, as with photos.
 
 What it does not do:
 
-- **Location tracks.** Some action cameras, dash cams and phones record the
-  location as a track inside the video (GoPro `gpmd`, the Google `camm`
-  camera-motion track, Apple timed-location metadata). Removing a track would
-  change the video, so the app says so and the check fails. Share a screen
-  recording or an export without location instead.
+- **Location tracks.** Some action cameras, drones, dash cams and phones
+  record the location as a track inside the video (GoPro `gpmd`, the Google
+  `camm` camera-motion track, Apple timed-location metadata, and since 0.4.0
+  the Sony `rtmd`, DJI `djmd` and `dbgi`, and `fdsc`, `marl`, `ssmd` and
+  `mett` tracks). Removing a track would change the video, so the app says so
+  and the check fails. Share a screen recording or an export without location
+  instead.
+- **Text and subtitle tracks.** Drones and dash cams write the position into a
+  subtitle track as text. The tool cannot tell such a track from subtitles you
+  added, so since 0.4.0 it reports every text track and the check does not
+  pass.
 - **Basic recording time.** The movie and track headers keep the recording
   time, because players need those headers.
 - **What is in the picture or sound**, and data some devices write inside the
-  video stream or as subtitle tracks (for example some drones). These are not
-  detected.
+  video stream itself. These are not detected.
+- **Boxes deeper inside a track** (below the track level) are not on the
+  allow-list yet.
 - Videos are not shown in the app (its security policy allows no media), and
   faces in videos cannot be covered.
 

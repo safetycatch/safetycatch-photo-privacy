@@ -394,7 +394,9 @@ export const videoText = {
     date: 'Date and time',
     xmp: 'Editing details (XMP), can include the place',
     metadata: 'Other details (title, comments, app data)',
+    hidden: 'Data in a place players do not read (cameras keep GPS logs and maker data there)',
     'location-track': 'A location track recorded with the video',
+    'text-track': 'A text or subtitle track (drones and dash cams write the place into it)',
   },
   heading: 'Video {index}',
   revealsHeading: 'What this video reveals',
@@ -405,6 +407,8 @@ export const videoText = {
   incomplete: 'Part of this video could not be read, so it may hold more than is shown.',
   locationTrackNote:
     'The location is recorded as a track inside the video itself (action cameras, dash cams, some phones). Cleaning cannot remove it without changing the video. Share a screen recording or an exported copy without location instead.',
+  textTrackNote:
+    'This video has a text or subtitle track. Drones and dash cams write the position into such a track, and this tool cannot tell. Cleaning does not remove it, so the check does not pass. If it is only subtitles you added, the video is as clean as this tool can make it.',
   cleaned: 'The video itself was not changed or re-compressed; the details were overwritten in place.',
   datesNote: 'The file still holds the recording time in its basic movie header, which players need.',
 } as const;

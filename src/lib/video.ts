@@ -11,6 +11,14 @@
 // (GoPro "gpmd", "camm", or Apple timed metadata that carries a location) is part of the
 // recording itself; it cannot be removed this way, so such files are reported and never
 // called clean.
+//
+// 0.4: an allow-list, as for photos. At the top of the file, inside "moov" and inside each
+// track, only the boxes a player needs are kept. Any other box there (cameras write GPS logs
+// and maker data into boxes such as "gps0", "gdat", "sefd" or their own "uuid" boxes, and into
+// "free" and "skip" padding) is reported and blanked. Before anything is blanked, the chunk
+// offset tables are read: if picture or sound data is stored inside a box that would be
+// blanked, the file is refused instead of being damaged. Box names are from the ExifTool
+// QuickTime tag list (https://exiftool.org/TagNames/QuickTime.html).
 
 import { ParseError, ascii, decodeUtf8, u16be, u32be, u64be } from './bytes.ts';
 
@@ -31,7 +39,7 @@ export function detectVideo(b: Uint8Array): VideoFormat | null {
   return null;
 }
 
-type VideoItemKind = 'location' | 'device' | 'date' | 'xmp' | 'metadata' | 'location-track';
+type VideoItemKind = 'location' | 'device' | 'date' | 'xmp' | 'metadata' | 'hidden' | 'location-track' | 'text-track';
 
 export interface VideoItem {
   kind: VideoItemKind;
@@ -210,8 +218,23 @@ function describeMeta(b: Uint8Array, box: Box, path: string, report: VideoReport
   }
 }
 
-/** Sample entry formats of data tracks that carry a position. */
-const GPS_TRACK_FORMATS = new Set(['gpmd', 'camm']);
+/** Sample entry formats of data tracks that carry a position (GoPro, Google camera motion, Sony, DJI, dash cams). */
+const GPS_TRACK_FORMATS = new Set(['gpmd', 'camm', 'rtmd', 'djmd', 'dbgi', 'fdsc', 'marl', 'ssmd']);
+/** Text and subtitle tracks: drones and dash cams write the position into them as text. */
+const TEXT_TRACK_FORMATS = new Set(['text', 'tx3g', 'sbtl', 'stpp', 'wvtt', 'c608', 'c708']);
+
+/** Boxes a player needs, per level. Everything else at these levels is treated as hidden data. */
+const KEEP = {
+  top: new Set(['ftyp', 'styp', 'moov', 'mdat', 'moof', 'mfra', 'sidx', 'ssix', 'prft', 'wide']),
+  moov: new Set(['mvhd', 'trak', 'mvex', 'iods', 'clip', 'ctab']),
+  trak: new Set(['tkhd', 'mdia', 'edts', 'tref', 'tapt', 'load', 'imap', 'clip', 'matt', 'kmat', 'txas', 'trgr']),
+} as const;
+type Level = keyof typeof KEEP | 'deep';
+/** Top-level boxes known to hold a position log. */
+const GPS_BOXES = new Set(['gps0', 'gdat', 'gps ', 'GPS ']);
+/** Google spherical-video box: tells a player how to show a 360-degree picture. Kept. */
+const SPHERICAL_UUID = 'ffcc8263f8554a938814587a02521fdd';
+const MAX_OFFSETS = 20_000_000;
 
 function isEmptyFree(b: Uint8Array, box: Box): boolean {
   for (let i = box.payload; i < box.end; i++) if (b[i] !== 0) return false;
@@ -220,28 +243,52 @@ function isEmptyFree(b: Uint8Array, box: Box): boolean {
 
 interface Walk {
   report: VideoReport;
-  /** Boxes to blank when cleaning: udta and meta under moov or a track, XMP uuid boxes. */
+  /** Boxes to blank when cleaning: udta and meta, XMP and other uuid boxes, unknown boxes, used padding. */
   removable: Box[];
+  /** True when a chunk offset table points into a box that would be blanked: cleaning must refuse. */
+  blocked: boolean;
 }
 
 function walk(b: Uint8Array, format: VideoFormat): Walk {
   const report: VideoReport = { format, complete: true, items: [], location: null, locationTrack: false, errors: [] };
   const removable: Box[] = [];
   const all: Box[] = [];
-  const visit = (from: number, to: number, path: string): void => {
+  const offsets: number[] = [];
+  const visit = (from: number, to: number, path: string, level: Level): void => {
     for (const box of readBoxes(b, from, to, all, report.errors)) {
       const where = path === '' ? box.type : `${path}/${box.type}`;
+      const shown = clip(where).replace(/[^\x20-\x7e\u00a9]/g, '?');
       if (META_BOXES.has(box.type)) {
         if (!isEmptyFree(b, box)) {
           removable.push(box);
           describeMeta(b, box, where, report, all);
         }
-      } else if (box.type === 'uuid' && box.payload + 16 <= box.end) {
-        const id = Array.from(b.subarray(box.payload, box.payload + 16), (x) => x.toString(16).padStart(2, '0')).join('');
+      } else if (box.type === 'uuid') {
+        const id = box.payload + 16 <= box.end ? Array.from(b.subarray(box.payload, box.payload + 16), (x) => x.toString(16).padStart(2, '0')).join('') : '';
         if (id === XMP_UUID) {
           removable.push(box);
           report.items.push({ kind: 'xmp', where: `${where} (XMP)` });
+        } else if (id !== SPHERICAL_UUID && level !== 'deep' && !isEmptyFree(b, box)) {
+          // a maker's own box (Sony profile, Content Credentials, anything else): never needed to play the video
+          removable.push(box);
+          report.items.push({ kind: 'hidden', where: `${shown} (${id === '' ? 'short' : id.slice(0, 8)})` });
         }
+      } else if (box.type === 'free' || box.type === 'skip') {
+        // padding is empty by definition; cameras (Kodak, DJI, Canon, dash cams) store data in it
+        if (level !== 'deep' && !isEmptyFree(b, box)) {
+          removable.push(box);
+          report.items.push({ kind: 'hidden', where: `${shown} (padding that holds data)` });
+        }
+      } else if (box.type === 'cmov' && level === 'moov') {
+        report.errors.push('the movie header is compressed, which this tool cannot read');
+      } else if (level !== 'deep' && !KEEP[level].has(box.type)) {
+        removable.push(box);
+        report.items.push({ kind: GPS_BOXES.has(box.type) ? 'location' : 'hidden', where: shown });
+      } else if ((box.type === 'stco' || box.type === 'co64') && box.payload + 8 <= box.end) {
+        const wide = box.type === 'co64';
+        const step = wide ? 8 : 4;
+        const count = Math.min(u32be(b, box.payload + 4), Math.floor((box.end - box.payload - 8) / step));
+        for (let i = 0, o = box.payload + 8; i < count && offsets.length < MAX_OFFSETS; i++, o += step) offsets.push(wide ? u64be(b, o) : u32be(b, o));
       } else if (box.type === 'stsd' && box.payload + 8 <= box.end) {
         // sample descriptions: look for data tracks that carry a position
         let o = box.payload + 8;
@@ -251,25 +298,37 @@ function walk(b: Uint8Array, format: VideoFormat): Walk {
           if (size < 8 || o + size > box.end) break;
           const fmt = ascii(b, o + 4, 4);
           const entry = b.subarray(o, o + size);
-          const timedLocation = fmt === 'mebx' && /location/i.test(ascii(entry, 0, entry.length));
-          if (GPS_TRACK_FORMATS.has(fmt) || timedLocation) {
+          const entryText = fmt === 'mebx' || fmt === 'mett' ? ascii(entry, 0, entry.length) : '';
+          const timedLocation = fmt === 'mebx' && /location/i.test(entryText);
+          // "mett" is timed text metadata of any kind; the Motion Photo tracks of Android phones are known and hold no place
+          const otherTimed = fmt === 'mett' && !/motionphoto/i.test(entryText);
+          if (GPS_TRACK_FORMATS.has(fmt) || timedLocation || otherTimed) {
             report.locationTrack = true;
             report.items.push({ kind: 'location-track', where: `${where} (${fmt})` });
+          } else if (TEXT_TRACK_FORMATS.has(fmt)) {
+            report.items.push({ kind: 'text-track', where: `${where} (${fmt})` });
           }
           o += size;
         }
       } else if (CONTAINERS.has(box.type)) {
-        visit(box.payload, box.end, where);
+        visit(box.payload, box.end, where, box.type === 'moov' && level === 'top' ? 'moov' : box.type === 'trak' && level === 'moov' ? 'trak' : 'deep');
       }
     }
   };
+  let blocked = false;
   try {
-    visit(0, b.length, '');
+    visit(0, b.length, '', 'top');
+    for (const at of offsets) {
+      if (removable.some((box) => at >= box.start && at < box.end)) {
+        blocked = true;
+        break;
+      }
+    }
   } catch (e) {
     report.errors.push(e instanceof ParseError || e instanceof RangeError ? e.message : String(e));
   }
   if (report.errors.length > 0) report.complete = false;
-  return { report, removable };
+  return { report, removable, blocked };
 }
 
 /** What a video reveals. Never throws. */
@@ -277,6 +336,9 @@ export function inspectVideo(b: Uint8Array): VideoReport | null {
   const format = detectVideo(b);
   return format === null ? null : walk(b, format).report;
 }
+
+/** Why a readable video is not cleaned. */
+export const VIDEO_REFUSED = 'This video keeps picture or sound data inside a box that would be blanked, so it was not changed. Share an exported copy instead.';
 
 export interface VideoStripResult {
   format: VideoFormat;
@@ -288,20 +350,22 @@ export interface VideoStripResult {
 }
 
 /**
- * A copy with every udta, meta and XMP box renamed to "free" and zero-filled. Sizes and
- * offsets do not change. Throws ParseError for a damaged file (never "half cleaned").
+ * A copy with every udta, meta, XMP, maker and unknown box renamed to "free" and zero-filled, and used padding
+ * zero-filled. Sizes and offsets do not change. Throws ParseError for a damaged file, and for a file whose picture
+ * or sound data lies inside a box that would be blanked (never "half cleaned", never a broken video).
  */
 export function stripVideo(b: Uint8Array): VideoStripResult {
   const format = detectVideo(b);
   if (format === null) throw new ParseError('not a MOV or MP4 video', 0);
-  const { report, removable } = walk(b, format);
+  const { report, removable, blocked } = walk(b, format);
   if (!report.complete) throw new ParseError(report.errors[0] ?? 'damaged video', 0);
+  if (blocked) throw new Error(VIDEO_REFUSED);
   const out = new Uint8Array(b);
   for (const box of removable) {
     out.set([0x66, 0x72, 0x65, 0x65], box.start + 4); // "free"
     out.fill(0, box.payload, box.end);
   }
-  return { format, bytes: out, removed: report.items.filter((i) => i.kind !== 'location-track'), locationTrack: report.locationTrack };
+  return { format, bytes: out, removed: report.items.filter((i) => i.kind !== 'location-track' && i.kind !== 'text-track'), locationTrack: report.locationTrack };
 }
 
 export interface VideoVerifyResult {
@@ -311,7 +375,7 @@ export interface VideoVerifyResult {
   complete: boolean;
 }
 
-/** True only when the whole file was read and no metadata box, XMP or location track is left. */
+/** True only when the whole file was read and no metadata box, XMP, unknown box, used padding, location track or text track is left. */
 export function verifyVideo(b: Uint8Array): VideoVerifyResult {
   const report = inspectVideo(b);
   if (report === null) return { ok: false, remaining: [], complete: false };

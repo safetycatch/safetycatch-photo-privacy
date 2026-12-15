@@ -6,6 +6,44 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
+### Changed
+
+- **Videos are now cleaned with an allow-list, like photos.** Until now only
+  the `udta`, `meta` and XMP boxes of a MOV or MP4 were looked at, and any box
+  the tool did not know was skipped without a word, so a video could pass the
+  check while it still held a GPS log. Now, at the top of the file, inside the
+  movie header and inside each track, only the boxes a player needs are kept.
+  Everything else is reported ("Data in a place players do not read") and
+  overwritten: unknown boxes (for example `gps0`, `gdat`, `gsen`, the Samsung
+  `sefd` trailer), makers' own `uuid` boxes, and `free` / `skip` padding
+  that is not empty. The file keeps its size and layout. Box names are from
+  the ExifTool QuickTime tag list.
+- **A video is refused, not damaged,** when its chunk offset tables (`stco`,
+  `co64`) point into a box that would be overwritten. The message says to
+  share an exported copy instead.
+- **More location tracks** keep the check from passing: Sony `rtmd`, DJI
+  `djmd` and `dbgi`, `fdsc`, `marl`, `ssmd`, and `mett` timed text metadata
+  (except the Motion Photo tracks of Android phones).
+- **Text and subtitle tracks are reported** and keep the check from passing,
+  because drones and dash cams write the position into them and the tool
+  cannot tell.
+- A compressed movie header (`cmov`) is reported as "could not be read".
+- A location box without readable coordinates is shown as high risk in the app
+  (it was left out of the list).
+
+### Limits
+
+- Tested with synthetic files built in the tests and in a real browser, not
+  with real Samsung, DJI, GoPro or dash-cam videos, and no cleaned real video
+  was played back. If a cleaned video does not play, please open an issue
+  (without attaching a private video).
+- The 360-degree `uuid` box is kept, because players need it to show the
+  picture. It can name the stitching software.
+- Boxes below the track level are not on the allow-list yet.
+- 12 new tests (161).
+
 ## [0.3.0] - 2026-12-11
 
 ### Added
