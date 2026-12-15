@@ -5,7 +5,7 @@
 // HEIC and AVIF have their own check in heif-clean.ts.
 
 import { asciiAt } from './bytes.ts';
-import { summarizeExif } from './exif.ts';
+import { isMinimalOrientationTiff, summarizeExif } from './exif.ts';
 import { detectFormat } from './format.ts';
 import { verifyHeif } from './heif-clean.ts';
 import { classifySegment, parseJpeg } from './jpeg.ts';
@@ -19,6 +19,8 @@ export interface VerifyOptions {
   /** Accept an ICC color profile as clean. */
   allowIcc?: boolean;
 }
+
+const ADOBE_LENGTH = 12;
 
 function blockProblem(kind: VerifyProblem['kind'], container: string): VerifyProblem {
   return { kind, container, message: fmt(verifyText.problemBlock, { container, kind: kindLabels[kind] ?? kind }) };
@@ -36,7 +38,7 @@ function unreadable(container: string): VerifyProblem {
 function exifIsOrientationOnly(data: Uint8Array): boolean {
   const tiff = asciiAt(data, 0, 'Exif\0') ? data.subarray(6) : data;
   try {
-    return summarizeExif(tiff).orientationOnly;
+    return isMinimalOrientationTiff(tiff) && summarizeExif(tiff).orientationOnly;
   } catch {
     return false;
   }
@@ -56,8 +58,11 @@ function verifyJpeg(b: Uint8Array, opts: VerifyOptions): VerifyResult {
     const info = classifySegment(b, seg);
     switch (info.kind) {
       case 'image':
-      case 'adobe':
       case 'jfif':
+        break;
+      case 'adobe':
+        // 0.5.0: the standard Adobe block is 12 bytes; anything after them can hold text (third audit).
+        if (seg.end - seg.dataOffset !== ADOBE_LENGTH) problems.push(blockProblem('adobe', info.container));
         break;
       case 'exif':
         if (exifIsOrientationOnly(b.subarray(seg.dataOffset, seg.end))) notes.add(verifyText.okWithOrientation);

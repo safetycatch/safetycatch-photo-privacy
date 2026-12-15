@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+Fixes from the third audit (a multi-agent review of the code against what other tools and the specifications allow).
+
+### Fixed
+
+- **Exif 3.0 UTF-8 text is read.** Exif 3.0 (CIPA DC-008-2023) added field type 129 for UTF-8 text. Such entries were skipped as "unknown type", so a name or an address written that way (Artist, Copyright, ImageDescription, CameraOwnerName and others) was not shown, and the photo looked as if it revealed almost nothing. Type 129 is now read like ordinary text. The cleaner already removed these blocks.
+- **"Rotation only" now means exactly that.** `verify` accepted an Exif block as rotation-only when it held one readable Orientation entry, even if it also held an entry of a type it could not read, or bytes that no entry points to. Both can hide a name or coordinates. A rotation-only block must now be the smallest possible Orientation block (in either byte order), followed by nothing but zero bytes, and entries that cannot be read are counted instead of ignored.
+- **Adobe blocks and reserved JPEG markers.** An APP14 "Adobe" block was kept whatever its length, and markers that are not part of the picture (the reserved JPGn markers 0xF0-0xFD and others) were treated as picture data, so text in them survived cleaning and passed `verify`. The cleaner now keeps only the 12 standard Adobe bytes (the colour transform matters for CMYK pictures) and removes reserved markers; `verify` reports both.
+
+### Checked
+
+- 170 tests (9 new in `test/audit-0.5.test.ts`).
+
 ## [0.4.0] - 2026-12-15
 
 ### Changed

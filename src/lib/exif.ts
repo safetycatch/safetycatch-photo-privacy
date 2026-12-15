@@ -42,10 +42,15 @@ export interface TiffParseResult {
   ifds: IfdName[];
   thumbnail: { offset: number; length: number; compressed: boolean } | null;
   warnings: string[];
+  /** Entries that could not be read (unknown type, or data outside the block). 0.5.0: never treated as absent. */
+  skipped: number;
 }
 
 // Byte size of each TIFF field type (index = type code).
 const TYPE_SIZE = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
+/** Exif 3.0 (CIPA DC-008-2023) added type 129 for UTF-8 text. */
+const TYPE_UTF8 = 129;
+const typeSize = (type: number): number => (type === TYPE_UTF8 ? 1 : (TYPE_SIZE[type] ?? 0));
 const MAX_IFDS = 16;
 const MAX_ENTRIES_TOTAL = 4096;
 const MAX_ENTRIES_PER_IFD = 1000;
@@ -125,6 +130,7 @@ export function parseTiff(b: Uint8Array): TiffParseResult {
   const entries: ExifEntry[] = [];
   const ifds: IfdName[] = [];
   const warnings: string[] = [];
+  let skipped = 0;
   const visited = new Set<number>();
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
 
@@ -134,7 +140,8 @@ export function parseTiff(b: Uint8Array): TiffParseResult {
 
   const decodeValue = (type: number, count: number, off: number, len: number): ExifValue => {
     switch (type) {
-      case 2: {
+      case 2:
+      case TYPE_UTF8: {
         const raw = b.subarray(off, off + Math.min(len, MAX_TEXT_BYTES));
         let end = raw.indexOf(0);
         if (end < 0) end = raw.length;
@@ -233,14 +240,16 @@ export function parseTiff(b: Uint8Array): TiffParseResult {
       const tag = rd16(b, e);
       const type = rd16(b, e + 2);
       const cnt = rd32(b, e + 4);
-      const size = TYPE_SIZE[type] ?? 0;
+      const size = typeSize(type);
       if (size === 0) {
+        skipped++;
         warn(`${name} tag 0x${tag.toString(16)} has an unknown type`);
         continue;
       }
       const byteLength = size * cnt;
       const dataOffset = byteLength <= 4 ? e + 8 : rd32(b, e + 8);
       if (!inRange(b, dataOffset, byteLength)) {
+        skipped++;
         warn(`${name} tag 0x${tag.toString(16)} points outside the EXIF data`);
         continue;
       }
@@ -291,10 +300,31 @@ export function parseTiff(b: Uint8Array): TiffParseResult {
     }
   }
 
-  return { littleEndian: le, entries, ifds, thumbnail, warnings };
+  return { littleEndian: le, entries, ifds, thumbnail, warnings, skipped };
 }
 
 /** Builds the smallest valid EXIF/TIFF block holding only an Orientation tag. */
+/**
+ * 0.5.0: true only for the smallest possible Orientation-only TIFF (either byte order): header, IFD0 at 8 with one
+ * Orientation SHORT entry, no next IFD, and nothing after it but zero bytes. The third audit hid a name in an entry of
+ * an unknown type and coordinates in bytes that no entry points to; a structural check let both through.
+ */
+export function isMinimalOrientationTiff(t: Uint8Array): boolean {
+  if (t.length < 26) return false;
+  const le = t[0] === 0x49 && t[1] === 0x49;
+  const be = t[0] === 0x4d && t[1] === 0x4d;
+  if (!le && !be) return false;
+  const u16 = (o: number): number => (le ? t[o]! | (t[o + 1]! << 8) : (t[o]! << 8) | t[o + 1]!);
+  const u32 = (o: number): number => (le ? (t[o]! | (t[o + 1]! << 8) | (t[o + 2]! << 16)) + t[o + 3]! * 0x1000000 : t[o]! * 0x1000000 + ((t[o + 1]! << 16) | (t[o + 2]! << 8) | t[o + 3]!));
+  if (u16(2) !== 42 || u32(4) !== 8 || u16(8) !== 1) return false;
+  if (u16(10) !== 0x0112 || u16(12) !== 3 || u32(14) !== 1) return false;
+  const value = u16(18);
+  if (value < 1 || value > 8 || t[20] !== 0 || t[21] !== 0) return false;
+  if (u32(22) !== 0) return false;
+  for (let i = 26; i < t.length; i++) if (t[i] !== 0) return false;
+  return true;
+}
+
 export function buildOrientationTiff(orientation: number): Uint8Array<ArrayBuffer> {
   if (!Number.isInteger(orientation) || orientation < 1 || orientation > 8) {
     throw new RangeError('orientation must be 1-8');
@@ -486,6 +516,7 @@ export function summarizeExif(tiff: Uint8Array): ExifSummary {
     ifds: parsed.ifds,
     orientationOnly:
       entries.length === 1 &&
+      parsed.skipped === 0 &&
       orientationEntry !== undefined &&
       parsed.ifds.length === 1 &&
       parsed.thumbnail === null,

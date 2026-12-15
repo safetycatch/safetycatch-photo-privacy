@@ -184,8 +184,15 @@ export function classifySegment(b: Uint8Array, s: JpegSegment): SegmentInfo {
       return { kind: 'comment', container };
     default:
       if (m >= 0xe0 && m <= 0xef) return { kind: 'app', container };
-      return { kind: 'image', container };
+      // 0.5.0: only markers that belong to the picture are kept; reserved ones (JPGn 0xF0-0xFD and others) can carry
+      // any bytes and no camera writes them (third audit). JPEG-LS SOF55/LSE (0xF7, 0xF8) are picture markers.
+      return { kind: isPictureMarker(m) ? 'image' : 'app', container };
   }
+}
+
+function isPictureMarker(m: number): boolean {
+  if (m === ECS || m === 0x01 || m === 0xf7 || m === 0xf8) return true;
+  return m >= 0xc0 && m <= 0xdf && m !== 0xc8;
 }
 
 function describeApp(b: Uint8Array, s: JpegSegment): string {
@@ -384,7 +391,13 @@ export function stripJpeg(b: Uint8Array, opts: StripOptions = {}): StripResult {
   for (const seg of s.segments) {
     if (seg.marker === 0xd9) continue;
     const info = classifySegment(b, seg);
-    const keep = info.kind === 'image' || info.kind === 'adobe' || (info.kind === 'icc' && keepIcc);
+    if (info.kind === 'adobe' && seg.end - seg.dataOffset > 12) {
+      // 0.5.0: keep the 12 standard bytes (the colour transform matters for CMYK pictures), drop the rest.
+      parts.push(new Uint8Array([0xff, 0xee, 0x00, 0x0e]), b.subarray(seg.dataOffset, seg.dataOffset + 12));
+      removed.push({ kind: 'adobe', container: info.container, bytes: seg.end - seg.dataOffset - 12 });
+      continue;
+    }
+    const keep = info.kind === 'image' || (info.kind === 'adobe' && seg.end - seg.dataOffset === 12) || (info.kind === 'icc' && keepIcc);
     if (keep) {
       parts.push(b.subarray(seg.offset, seg.end));
       if (info.kind === 'icc') iccKept = true;
