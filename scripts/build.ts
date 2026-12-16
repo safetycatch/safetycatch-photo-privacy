@@ -144,6 +144,12 @@ async function main(): Promise<void> {
     minify: true,
     logLevel: 'warning',
   });
+  // The shared colour tokens must be bundled into app.css (the page's CSP allows
+  // no other style sheet, and the app makes no network request for them).
+  {
+    const appCss = await readFile(path.join(APP, 'app.css'), 'utf8');
+    if (/@import/.test(appCss) || !/--sc-focus:\s*#0b57d0/.test(appCss) || !/--sc-focus:\s*#8ab4f8/.test(appCss)) throw new Error('app.css does not carry the bundled safetycatch-tokens.css');
+  }
 
   // 2. Local copies of WebAssembly and the model (no CDN at runtime).
   await mkdir(path.join(APP, 'vendor', 'mediapipe'), { recursive: true });

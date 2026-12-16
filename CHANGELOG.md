@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-17
+
+### Changed
+
+- **Shared colours come from the SafetyCatch tokens file.** `src/app/safetycatch-tokens.css` is a byte-identical copy of the suite's `design/safetycatch-tokens.css`, bundled into `app.css` (no extra request, the CSP is unchanged). The colours that equal a shared token in both the light and the dark scheme now point at it: the strong control border, the focus ring and the four severity edges (`--border-strong`, `--focus`, `--sev-low-line` to `--sev-critical-line`), and the dark-mode error text uses the high-severity edge colour it already equalled. The photo app's own page, surface, text and brand colours differ from the shared ones and keep their values. Nothing looks different: the computed colours of every element and screenshots in light and dark are identical before and after. `src/app/safetycatch-tokens.lock.json` records the copy's SHA-256; a test fails if the copy is edited by hand, and, when the suite sits next to this repository, if it differs from the suite's file. The build fails if `app.css` does not carry the tokens.
+
+### Checked
+
+- 219 unit tests (new `test/tokens-copy.test.ts`; the contrast tests now resolve colours through the tokens file, `test/helpers/theme.ts`), 48 smoke checks in Chrome.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

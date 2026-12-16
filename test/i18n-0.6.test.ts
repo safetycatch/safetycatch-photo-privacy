@@ -13,6 +13,7 @@ import { pt } from '../src/lib/i18n/pt.ts';
 import { ur } from '../src/lib/i18n/ur.ts';
 import { appText, applyCatalog, englishCatalog, nothingFoundNote, type PhotoCatalog, riskSummaries } from '../src/lib/messages.ts';
 import { verify } from '../src/lib/verify.ts';
+import * as theme from './helpers/theme.ts';
 
 // 0.6.0: the app in the scam checker's eight languages. English is the source;
 // the other seven are machine translations awaiting native review.
@@ -152,10 +153,8 @@ describe('no visible English left in the app code', () => {
 });
 
 describe('photo app colour pairs (WCAG)', () => {
-  const css = readFileSync(path.join(ROOT, 'src', 'app', 'styles.css'), 'utf8');
-  const tokens = (block: string): Map<string, string> => new Map([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1]!, m[2]!]));
-  const light = tokens(/:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '');
-  const dark = new Map([...light, ...tokens(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '')]);
+  // Colours resolved through the shared tokens copy (test/helpers/theme.ts).
+  const { css, light, dark } = theme;
   const lum = (hex: string): number => {
     const v = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * v[0]! + 0.7152 * v[1]! + 0.0722 * v[2]!;

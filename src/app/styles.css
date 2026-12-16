@@ -1,6 +1,12 @@
 /* SafetyCatch Photo. Mobile first, system fonts, WCAG AA contrast, visible
    focus, and severity shown with words and icons (never color alone). */
 
+@import "./safetycatch-tokens.css";
+
+/* Colours that equal the shared SafetyCatch tokens in both schemes come from
+   safetycatch-tokens.css (a byte-identical copy of the suite's
+   design/safetycatch-tokens.css; update it with the suite's
+   design/sync-tokens.ts). The others are this app's own and keep their values. */
 :root {
   --bg: #ffffff;
   --surface: #f4f6f7;
@@ -8,19 +14,19 @@
   --muted: #4a535c;
   --border: #c9d1d6;
   /* Borders of controls people must find (WCAG 1.4.11: 3:1 against the page). */
-  --border-strong: #6b7782;
+  --border-strong: var(--sc-border-strong);
   --brand: #0b5d5b;
   --brand-text: #ffffff;
-  --focus: #0b57d0;
+  --focus: var(--sc-focus);
   --sev-safe: #1e7b34;
   --sev-low: #2f5f8a;
   --sev-medium: #8a5a00;
   --sev-high: #b3261e;
   --sev-critical: #6b0f1a;
-  --sev-low-line: #2f5f8a;
-  --sev-medium-line: #8a5a00;
-  --sev-high-line: #b3261e;
-  --sev-critical-line: #6b0f1a;
+  --sev-low-line: var(--sc-sev-low-line);
+  --sev-medium-line: var(--sc-sev-medium-line);
+  --sev-high-line: var(--sc-sev-high-line);
+  --sev-critical-line: var(--sc-sev-critical-line);
   --ok-bg: #e7f5ea;
   --fail-bg: #fdecea;
   --radius: 12px;
@@ -34,16 +40,10 @@
     --text: #eef1f2;
     --muted: #b8c2c8;
     --border: #3a4549;
-    --border-strong: #7d8a96;
     --brand: #4fb3ae;
     --brand-text: #08201f;
-    --focus: #8ab4f8;
     --ok-bg: #13301b;
     --fail-bg: #3a1513;
-    --sev-low-line: #a3cdf7;
-    --sev-medium-line: #f6c86f;
-    --sev-high-line: #ff8a80;
-    --sev-critical-line: #ffb4ab;
   }
 }
 
@@ -576,7 +576,7 @@ details.technical summary {
 
 @media (prefers-color-scheme: dark) {
   .error {
-    color: #ff8a80;
+    color: var(--sev-high-line);
   }
 }
 
