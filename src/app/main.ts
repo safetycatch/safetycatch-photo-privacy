@@ -6,6 +6,8 @@ import { localeInfo, LOCALES } from '../lib/i18n/locales.ts';
 import { announce } from './dom.ts';
 import { applyStaticText, saveLocale, startLocale, useLocale } from './i18n.ts';
 import { createPhotoCard } from './photo-card.ts';
+import { isFramed, showFramedNotice } from './frame-guard.ts';
+import { ensureUpdateNote } from './update-note.ts';
 
 let counter = 0;
 let offlineReady = false;
@@ -83,25 +85,10 @@ function setUpPicker(): void {
  */
 function showUpdateNote(waiting: ServiceWorker): void {
   waitingWorker = waiting;
-  let note = document.getElementById('update-note');
-  if (!note) {
-    note = document.createElement('div');
-    note.id = 'update-note';
-    note.className = 'update-note';
-    note.setAttribute('role', 'status');
-    const text = document.createElement('p');
-    text.id = 'update-text';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'update-now';
-    button.className = 'button';
-    button.addEventListener('click', () => {
-      reloading = true;
-      waitingWorker?.postMessage({ type: 'skip-waiting' });
-    });
-    note.append(text, button);
-    document.getElementById('main')?.prepend(note);
-  }
+  ensureUpdateNote(document, () => {
+    reloading = true;
+    waitingWorker?.postMessage({ type: 'skip-waiting' });
+  });
   refreshText();
 }
 
@@ -184,9 +171,8 @@ async function boot(): Promise<void> {
   // and trick someone into picking or sharing a photo. Hosts that support
   // headers also send frame-ancestors 'none'; this check covers hosts that
   // cannot (GitHub Pages).
-  if (globalThis.top !== globalThis.self) {
-    const main = document.getElementById('main');
-    if (main) main.textContent = appText.framed;
+  if (isFramed(globalThis)) {
+    showFramedNotice(document.getElementById('main'), appText.framed);
     return;
   }
   refreshText();

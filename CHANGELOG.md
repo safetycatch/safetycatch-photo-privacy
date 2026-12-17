@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-17
+
+From the second independent review of round 5. No change in what the app does.
+
+### Tests
+
+- The "a new version is ready" note and the "do not run inside another page" check are now small modules (`src/app/update-note.ts`, `src/app/frame-guard.ts`) tested by behaviour with a stub document and stub windows (`test/round5-0.8.2.test.ts`): the note is added once at the top of the main area as a status with a button, nothing reloads until the button is pressed, and inside a frame only the notice is shown.
+
 ## [0.8.1] - 2026-12-17
 
 Fixes from the independent review of round 5. No change in what the app does.
