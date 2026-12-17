@@ -54,6 +54,23 @@ Credentials offline. This is what comes next.
 - Reproducible builds and signed releases; integrity check of vendored
   WebAssembly at runtime.
 
+### Deferred on purpose (round-5 review, December 2026)
+- **Move the heavy work off the page (APP-F8).** Reading, cleaning and
+  checking a file (up to 200 MB) and the 9 MB Content Credentials WebAssembly
+  run on the page's main thread, so a very large file can freeze the screen
+  and use two to three times its size in memory. Deferred because moving it to
+  a worker means sending the file and its preview back and forth and
+  re-testing every format; it has not been measured on a real phone yet. Do it
+  after the first real-phone timings show how long the freeze is.
+- **Trusted Types and a tighter page policy (APP-F10).** The page policy
+  allows `connect-src 'self'`, `blob:` images and `wasm-unsafe-eval` (the
+  face finder and the Content Credentials reader need WebAssembly), and does
+  not require Trusted Types. Deferred because the app builds its page only
+  with `createElement` and `textContent` (no `innerHTML`; see `src/app/dom.ts`),
+  so Trusted Types would add little today; adding
+  `require-trusted-types-for 'script'` needs a check that MediaPipe and the
+  C2PA loader do not write HTML.
+
 ## Prior-art check (2026-11-26, about 10 minutes, best effort)
 
 | Tool | What it is | What we do differently | Ideas we took or noted |

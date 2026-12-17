@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { coverBoxes, redactImage, styleForBox } from '../src/lib/redact.ts';
 import { expectedHash, toHex } from '../src/app/sw-logic.ts';
 import { appText } from '../src/lib/messages.ts';
+import { ResultUrlPool, saveShareState } from '../src/lib/result-actions.ts';
 
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const noise = (n: number): Uint8Array => Uint8Array.from({ length: n }, (_, i) => (i * 97 + 13) & 255);
@@ -66,16 +67,36 @@ test('F1: the service worker checks stored copies and the build records every fi
 });
 
 test('F7: a copy that failed the check is not offered like a clean one', () => {
+  // Behaviour (0.8.1): the decision the card uses.
+  assert.deepEqual(saveShareState(true, false), { primary: true, locked: false, needsConfirm: false });
+  assert.deepEqual(saveShareState(false, false), { primary: false, locked: true, needsConfirm: true });
+  assert.deepEqual(saveShareState(false, true), { primary: false, locked: false, needsConfirm: true });
+  // The card applies that decision when it is built and when the box changes.
   const card = read('../src/app/photo-card.ts');
-  assert.match(card, /class: ok \? 'button primary' : 'button'/);
-  assert.match(card, /lock\(true\);/);
-  assert.match(card, /box\.addEventListener\('change', \(\) => lock\(!box\.checked\)\)/);
+  assert.match(card, /const initial = saveShareState\(ok, false\);/);
+  assert.match(card, /lock\(initial\.locked\);/);
+  assert.match(card, /lock\(saveShareState\(ok, box\.checked\)\.locked\)/);
   assert.ok(appText.keepAnyway.length > 20);
   for (const code of ['es', 'fr', 'pt', 'id', 'hi', 'ur', 'ar']) assert.match(read(`../src/lib/i18n/${code}.ts`), /keepAnyway: '/, code);
 });
 
 test('F15: making the cleaned copy again frees the earlier copy, but keeps the original preview', () => {
-  const card = read('../src/app/photo-card.ts');
-  assert.match(card, /if \(!resultUrls\.has\(old\)\) continue;/);
-  assert.match(card, /URL\.revokeObjectURL\(old\)/);
+  // Behaviour (0.8.1): a fake URL factory records what is made and released.
+  let n = 0;
+  const revoked: string[] = [];
+  const pool = new ResultUrlPool(() => `blob:copy-${++n}`, (u) => revoked.push(u));
+  const urls = ['blob:original-preview'];
+  const blob = new Blob(['x']);
+  assert.equal(pool.next(blob, urls), 'blob:copy-1');
+  assert.deepEqual(urls, ['blob:original-preview', 'blob:copy-1']);
+  assert.equal(pool.next(blob, urls), 'blob:copy-2');
+  assert.equal(pool.next(blob, urls), 'blob:copy-3');
+  assert.deepEqual(revoked, ['blob:copy-1', 'blob:copy-2']);
+  assert.deepEqual(urls, ['blob:original-preview', 'blob:copy-3']);
+  // Another card's list is untouched by this card's copies.
+  const other = ['blob:other-preview'];
+  pool.next(blob, other);
+  assert.deepEqual(revoked, ['blob:copy-1', 'blob:copy-2']);
+  // The card uses the pool for every cleaned copy.
+  assert.match(read('../src/app/photo-card.ts'), /const url = resultUrls\.next\(file, urls\);/);
 });

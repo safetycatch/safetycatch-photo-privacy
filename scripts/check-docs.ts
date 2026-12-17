@@ -1,8 +1,10 @@
 // Documentation checks, run by `pnpm run check` (and therefore by CI):
 //  1. the version in package.json has a heading in CHANGELOG.md;
 //  2. SECURITY.md names the current minor line (for example 0.10.x) as supported;
-//  3. every repo-relative link in the Markdown files points to a file that exists.
-// Links that leave the repository (../other-repo/...) and web links are not checked.
+//  3. the README "Status:" line names the version in package.json;
+//  4. every relative link in the Markdown files points to a file that exists
+//     inside this repository. A link that leaves it (../other-repo/...) is an
+//     error: on GitHub each tool is its own repository, so use a full URL.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +20,9 @@ if (!new RegExp(`^## \\[?${version.replaceAll('.', '\\.')}\\]?(\\s|$)`, 'm').tes
 const minor = version.split('.').slice(0, 2).join('.') + '.x';
 const security = readFileSync(join(root, 'SECURITY.md'), 'utf8');
 if (!security.includes(minor)) problems.push(`SECURITY.md does not name the supported line ${minor}`);
+const status = /Status:\**\s*(\d+\.\d+\.\d+)/.exec(readFileSync(join(root, 'README.md'), 'utf8'));
+if (!status) problems.push('README.md has no "Status: <version>" line');
+else if (status[1] !== version) problems.push(`README.md says Status: ${status[1]}, package.json says ${version}`);
 
 function markdownFiles(dir: string): string[] {
   const out: string[] = [];
@@ -42,7 +47,10 @@ for (const file of markdownFiles(root)) {
     if (!path) continue;
     const resolved = resolve(dirname(file), path);
     const inside = relative(root, resolved);
-    if (inside.startsWith('..') || inside.split(sep)[0] === '..') continue;
+    if (inside.startsWith('..') || inside.split(sep)[0] === '..') {
+      problems.push(`${relative(root, file)}: link leaves the repository: ${target} (use a https://github.com/safetycatch/... URL)`);
+      continue;
+    }
     if (!existsSync(resolved)) problems.push(`${relative(root, file)}: broken link ${target}`);
   }
 }
@@ -51,4 +59,4 @@ if (problems.length) {
   for (const p of problems) console.error(`check-docs: ${p}`);
   process.exit(1);
 }
-console.log(`check-docs: ok (version ${version}, SECURITY names ${minor}, links resolve)`);
+console.log(`check-docs: ok (version ${version}, SECURITY names ${minor}, README status matches, links resolve inside the repo)`);

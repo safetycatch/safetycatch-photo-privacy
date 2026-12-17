@@ -42,7 +42,10 @@
   file (`__AG_HASHES__` in `sw.js`), and a stored copy is served only if its
   hash matches; otherwise it is deleted and downloaded again. The language
   setting is read as untrusted input (only known codes are used).
-  **Residual risk:** another app on the same origin, or a flaw in one, can
+  **Residual risk:** besides the storage below, a page on the same origin can
+  unregister this app's service worker or open the app in a window it controls
+  and script it, so the hash check protects stored files, not the running code.
+  Another app on the same origin, or a flaw in one, can
   still delete this app's caches (it then downloads them again) or change the
   language. No photo is ever stored, so there is nothing else to read. Real
   isolation needs a separate origin per app (a custom domain), which is an

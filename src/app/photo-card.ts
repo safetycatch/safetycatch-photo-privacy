@@ -5,6 +5,7 @@ import { signerDisplayName } from '../lib/c2pa.ts';
 import { validateWithWasm, type C2paValidation } from '../lib/c2pa-validation.ts';
 import { EXTENSIONS, MIME_TYPES, convertedOnPick } from '../lib/format.ts';
 import { inspect } from '../lib/inspect.ts';
+import { ResultUrlPool, saveShareState } from '../lib/result-actions.ts';
 import { appText, c2paText, fmt, nothingFoundNote, riskSummaries, severityLabels, verifyText, videoText, visibleContentNote } from '../lib/messages.ts';
 import { UnsupportedFormatError, strip } from '../lib/strip.ts';
 import { describeEmbedded, formatBytes } from '../lib/text.ts';
@@ -400,7 +401,10 @@ function videoCard(
 }
 
 /** Blob URLs of cleaned copies (as opposed to the original photo's preview, which stays). */
-const resultUrls = new Set<string>();
+const resultUrls = new ResultUrlPool(
+  (blob) => URL.createObjectURL(blob),
+  (url) => URL.revokeObjectURL(url),
+);
 
 function showResult(result: HTMLElement, file: File, note: string, ok: boolean, problems: string[], notes: string[], urls: string[], image = true): void {
   clear(result);
@@ -412,9 +416,10 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
   // A copy that failed the check (a video that still has a location track, for example) is not
   // offered like a clean one: Save and Share are plain buttons and stay locked until the person
   // ticks that they know what is left (round 5, APP-F7).
+  const initial = saveShareState(ok, false);
   const saveBtn = h('button', {
     type: 'button',
-    class: ok ? 'button primary' : 'button',
+    class: initial.primary ? 'button primary' : 'button',
     text: appText.save,
     onclick: () => {
       saveBlob(file, file.name);
@@ -434,14 +439,14 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
       })
     : null;
   let confirm: HTMLElement | null = null;
-  if (!ok) {
+  const lock = (locked: boolean): void => {
+    saveBtn.disabled = locked;
+    if (shareBtn) shareBtn.disabled = locked;
+  };
+  lock(initial.locked);
+  if (initial.needsConfirm) {
     const box = h('input', { type: 'checkbox', class: 'keep-anyway-box' }) as HTMLInputElement;
-    const lock = (locked: boolean): void => {
-      saveBtn.disabled = locked;
-      if (shareBtn) shareBtn.disabled = locked;
-    };
-    lock(true);
-    box.addEventListener('change', () => lock(!box.checked));
+    box.addEventListener('change', () => lock(saveShareState(ok, box.checked).locked));
     confirm = h('label', { class: 'check keep-anyway' }, box, ` ${appText.keepAnyway}`);
   }
   result.append(
@@ -458,16 +463,7 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
 function resultImage(file: File, urls: string[]): HTMLElement {
   // Only the newest cleaned copy is shown: free the earlier ones now instead of when the card is
   // removed, so cleaning a large photo again and again does not keep every copy in memory (APP-F15).
-  for (let i = urls.length - 1; i >= 0; i--) {
-    const old = urls[i] as string;
-    if (!resultUrls.has(old)) continue;
-    URL.revokeObjectURL(old);
-    resultUrls.delete(old);
-    urls.splice(i, 1);
-  }
-  const url = URL.createObjectURL(file);
-  urls.push(url);
-  resultUrls.add(url);
+  const url = resultUrls.next(file, urls);
   const img = h('img', { class: 'result-image', src: url, alt: appText.resultHeading });
   // Not every browser can draw every type it can clean (HEIC outside Safari): then there is no preview.
   img.addEventListener('error', () => img.remove());

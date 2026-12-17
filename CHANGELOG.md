@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-17
+
+Fixes from the independent review of round 5. No change in what the app does.
+
+### Changed
+
+- The Save/Share decision for a copy that failed its check and the release of earlier cleaned-copy addresses moved into `src/lib/result-actions.ts` (`saveShareState`, `ResultUrlPool`), so tests now check their behaviour instead of matching source text.
+
+### Documentation
+
+- README status line names the release; `scripts/check-docs.ts` now fails when the README "Status:" line differs from package.json and when a link leaves the repository.
+- ROADMAP records two items deferred on purpose, with reasons: moving the heavy file work off the page (APP-F8) and Trusted Types (APP-F10).
+- THREAT_MODEL: the shared-address residual risk now also names unregistering the app's service worker and scripting an app window.
+
+
 ## [0.8.0] - 2026-12-17
 
 ### Changed
