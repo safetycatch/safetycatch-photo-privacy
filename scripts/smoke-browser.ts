@@ -93,7 +93,10 @@ async function main(): Promise<void> {
       signed: path.join(browser.work, 'signed.jpg'),
       video: path.join(browser.work, 'phone-video.mov'),
       heic: path.join(browser.work, 'phone-photo.heic'),
+      track: path.join(browser.work, 'gps-track-video.mp4'),
     };
+    // a video with a GPS log TRACK: removing it would mean rewriting the video, so the check fails (0.8.0)
+    writeFileSync(files.track, video({ brand: 'mp42', trackFormat: 'mett', trackEntry: [...new Array(8).fill(0), ...text('application/gps-log')] }));
     // an iPhone-style video with two boxes players do not read (a maker trailer and a GPS log)
     writeFileSync(files.video, video({ meta: true, xmp: true, top: [box('sefd', text('MAKER-TRAILER')), box('gps0', text('GPSLOG'))] }));
     writeFileSync(
@@ -106,6 +109,8 @@ async function main(): Promise<void> {
     writeFileSync(files.credentials, buildJpeg({ width: 64, height: 48, meta: app11Jumbf(c2paStore({ signer: { O: 'Example News Org' } })) }));
 
     const remote = process.env['SMOKE_URL'];
+    /** Console entries the test caused on purpose (the header refusing the frame test). */
+    const expectedEvents = new Set<unknown>();
     if (!remote) server = await startServer(path.join(ROOT, 'dist', 'app'), 0, '127.0.0.1');
     const appUrl = remote ? (remote.endsWith('/') ? remote : `${remote}/`) : (server?.url ?? '').replace('localhost', '127.0.0.1');
     if (remote) console.log(`Testing the deployed app at ${appUrl}`);
@@ -174,6 +179,29 @@ async function main(): Promise<void> {
     const installed = await stored();
     const large = installed.filter((e) => /\/(vendor|models)\/|\/chunks\/(vision_bundle|c2pa)-/.test(e));
     check('installing stores only the core app (no WebAssembly, model or add-on code)', installed.length > 0 && large.length === 0, `${installed.length} files stored${large.length ? `; unexpected: ${large.slice(0, 3).join(', ')}` : ''}`);
+
+    // Frame-busting (round 5, F13): the app refuses to run inside another page. The page's own policy
+    // is lifted for this one step. Where the host sends headers (the local server), frame-ancestors
+    // 'none' refuses the frame before any script runs; on GitHub Pages (no headers) the app's script
+    // check refuses it, so that is checked against the published copy.
+    await s('Page.setBypassCSP', { enabled: true });
+    await load(() => s('Page.navigate', { url: appUrl }));
+    const framesFrom = cdp.events.length;
+    await evaluate(`(() => { const f = document.createElement('iframe'); f.id = 'frame-test'; f.src = location.pathname; document.body.append(f); })()`);
+    if (remote) {
+      check('inside a frame the app shows only "open it in its own tab" (script check, no headers on this host)', await waitFor(`document.querySelector('#frame-test')?.contentDocument?.body?.textContent.includes('does not run inside another page')`, 15000));
+    } else {
+      const deadline = Date.now() + 15000;
+      let refused: (typeof cdp.events)[number] | undefined;
+      while (!refused && Date.now() < deadline) {
+        refused = cdp.events.slice(framesFrom).find((e) => e.method === 'Log.entryAdded' && /frame-ancestors 'none'/.test(String((e.params['entry'] as Json)['text'])));
+        if (!refused) await new Promise((r) => setTimeout(r, 100));
+      }
+      if (refused) expectedEvents.add(refused);
+      check('inside a frame the app is refused by the frame-ancestors header (the script check is tested on the published copy)', refused !== undefined);
+    }
+    await s('Page.setBypassCSP', { enabled: false });
+    await load(() => s('Page.navigate', { url: appUrl }));
 
     // 2. First use, still online: the face finder and the credential checker are
     //    downloaded once, with a notice that gives their size, and stored.
@@ -278,6 +306,14 @@ async function main(): Promise<void> {
     const drawnStatus = await findFacesIn(card3);
     const boxes3 = await evaluate<number>(`${card3}.querySelectorAll('.box-list li').length`);
     check('finds the face in a synthetic drawn portrait', /^Found [1-9]/.test(drawnStatus) && boxes3 >= 1, drawnStatus);
+    // Round 5, F12: with "pixelate" chosen, the face found automatically is still covered with solid black.
+    await evaluate(`(() => { const r = ${card3}.querySelector('input[type=radio][value=pixelate]'); r.click(); r.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await evaluate(`${card3}.querySelector('.actions > .button.primary').click()`);
+    await waitFor(`${card3}.querySelector('.result .result-image')?.complete`, 15000);
+    const blackShare = await evaluate<number>(
+      `new Promise((res) => { const i = ${card3}.querySelector('.result-image'); const go = () => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let k = 0; for (let p = 0; p < d.length; p += 4) if (d[p] === 0 && d[p + 1] === 0 && d[p + 2] === 0) k++; res(k / (d.length / 4)); }; i.complete && i.naturalWidth ? go() : (i.onload = go); })`,
+    );
+    check('with "pixelate" chosen, the face found automatically is still a solid black box', blackShare > 0.05, `${(blackShare * 100).toFixed(1)}% of the copy is pure black`);
 
     // 7. Content Credentials: the SDK loads offline and does not call a fake manifest valid.
     await waitFor(`!${card2}.querySelector('.cc-status')?.textContent?.includes('Checking')`, 30000);
@@ -320,6 +356,18 @@ async function main(): Promise<void> {
     check('reminds that the picture itself can still show the place', result6.includes('buildings, streets'), result6.slice(0, 200));
     await screenshot('6-heic', '.photo-card:nth-of-type(6)');
 
+    // 7e. A copy that fails the check (a location track is left): Save and Share are plain and locked
+    // until the person ticks that they know what is left (round 5, APP-F7).
+    await pick([files.track]);
+    check('a video with a location track gets a card', await waitFor(`document.querySelectorAll('.photo-card').length === 7`, 15000));
+    const card7 = `document.querySelectorAll('.photo-card')[6]`;
+    await evaluate(`${card7}.querySelector('.actions .button.primary').click()`);
+    check('a copy that still has a location track is reported as not clean', await waitFor(`${card7}.querySelector('.result .verify.fail')`, 15000));
+    const locked = await evaluate<string>(`(() => { const r = ${card7}.querySelector('.result'); const b = [...r.querySelectorAll('.toolbar button')]; return b.map((x) => (x.disabled ? 'off' : 'on') + (x.classList.contains('primary') ? '-primary' : '')).join(',') + '|' + Boolean(r.querySelector('.keep-anyway-box')); })()`);
+    check('Save and Share are locked and not the main button until the box is ticked', /^off(,off)?\|true$/.test(locked), locked);
+    await evaluate(`(() => { const b = ${card7}.querySelector('.keep-anyway-box'); b.click(); })()`);
+    check('ticking the box unlocks Save', await evaluate<boolean>(`!${card7}.querySelector('.result .toolbar button').disabled`));
+
     const again = await notices();
     check('stored add-ons are reused offline (no second download notice)', again.length === 0, again.join(' | ').slice(0, 200));
 
@@ -358,6 +406,7 @@ async function main(): Promise<void> {
     check('face finder WebAssembly loaded from the offline cache', fromCache('vision_wasm_internal.wasm'));
     check('C2PA WebAssembly loaded from the offline cache', fromCache('c2pa_bg.wasm'));
     const problems = cdp.events
+      .filter((e) => !expectedEvents.has(e))
       .filter(
         (e) =>
           (e.method === 'Runtime.exceptionThrown') ||

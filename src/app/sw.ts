@@ -1,17 +1,19 @@
 // Service worker: makes the app work fully offline and refuses any network
 // request to other servers. The file lists and versions are injected at build.
 //
-// Installing stores only the core app (about 0.3 MB). The face finder and the
+// Installing stores only the core app (about 0.45 MiB, see docs/ARCHITECTURE.md). The face finder and the
 // Content Credentials checker (WebAssembly, about 15 MB and 9 MB) are stored
 // the first time they are used, each in its own cache, so they keep working
 // offline afterwards and survive app updates that do not change them.
 
-import { addOnCacheFor, addOnCaches, cacheName, classifyRequest, freshRequests, staleCaches, type AddOn } from './sw-logic.ts';
+import { addOnCacheFor, addOnCaches, cacheName, classifyRequest, expectedHash, freshRequests, staleCaches, toHex, type AddOn } from './sw-logic.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const __AG_VERSION__: string;
 declare const __AG_CORE__: string[];
 declare const __AG_ADDONS__: Record<string, AddOn>;
+/** Path relative to the app's root -> SHA-256 (hex) of every file of this build. */
+declare const __AG_HASHES__: Record<string, string>;
 
 const CACHE = cacheName(__AG_VERSION__);
 const ADDON_CACHES = addOnCaches(__AG_ADDONS__, self.location.href);
@@ -42,11 +44,28 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * A stored copy, but only while it still has the hash this build recorded
+ * (another page of the shared origin could have replaced it: THREAT_MODEL.md).
+ * The body is read once and answered from that one buffer, so a large add-on
+ * file is not held in memory twice. A changed copy is deleted.
+ */
+async function verifiedHit(cache: Cache, url: string, match: Request | string): Promise<Response | undefined> {
+  const hit = await cache.match(match, { ignoreSearch: true });
+  if (!hit) return undefined;
+  const want = expectedHash(url, self.location.href, __AG_HASHES__);
+  if (want === null) return hit;
+  const body = await hit.arrayBuffer();
+  if (toHex(await crypto.subtle.digest('SHA-256', body)) === want) return new Response(body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
+  await cache.delete(match, { ignoreSearch: true });
+  return undefined;
+}
+
 /** Answers from the cache, or fetches from this app's server and stores a copy
  * while the page reads the response (large files are not held in memory twice). */
 async function cacheFirst(event: FetchEvent, cacheKey: string): Promise<Response> {
   const cache = await caches.open(cacheKey);
-  const hit = await cache.match(event.request, { ignoreSearch: true });
+  const hit = await verifiedHit(cache, event.request.url, event.request);
   if (hit) return hit;
   const response = await fetch(event.request);
   if (response.ok && response.type === 'basic') event.waitUntil(cache.put(event.request, response.clone()));
@@ -64,7 +83,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
-        return (await cache.match('./index.html')) ?? (await cache.match(req, { ignoreSearch: true })) ?? fetch(req);
+        const index = new URL('./index.html', self.location.href).href;
+        return (await verifiedHit(cache, index, index)) ?? (await verifiedHit(cache, req.url, req)) ?? fetch(req);
       })(),
     );
     return;

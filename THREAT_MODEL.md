@@ -32,6 +32,21 @@
 - **Third-party code → our page:** MediaPipe and c2pa-wasm run in the page.
   They are pinned to exact versions, served locally (no CDN), the model file is
   checksum-verified at build time, and the CSP blocks any attempt to call home.
+- **Shared web address → this app:** the published copy lives on
+  `https://safetycatch.github.io`, the same origin as SafetyCatch Mobile and
+  the project website. Browsers separate storage by origin, not by folder, so
+  these apps share Cache Storage and `localStorage`. This app's caches start
+  with `safetycatch-photo-` and its one storage key is `safetycatch-photo.lang`;
+  its service worker deletes only its own caches. Since 0.8.0 it also does not
+  trust what it finds in the cache: the build records the SHA-256 of every
+  file (`__AG_HASHES__` in `sw.js`), and a stored copy is served only if its
+  hash matches; otherwise it is deleted and downloaded again. The language
+  setting is read as untrusted input (only known codes are used).
+  **Residual risk:** another app on the same origin, or a flaw in one, can
+  still delete this app's caches (it then downloads them again) or change the
+  language. No photo is ever stored, so there is nothing else to read. Real
+  isolation needs a separate origin per app (a custom domain), which is an
+  owner decision not made yet. Self-hosting on your own domain removes this.
 - **CLI → file system:** reads only the paths given, writes only new files
   (`wx` mode unless `--force`), never overwrites the original, does not follow
   symbolic links inside folders, and sanitizes control characters in printed
@@ -54,6 +69,9 @@
   always filled solid. Redaction is applied to the
   full-resolution canvas and the result is re-encoded, so no original pixels or
   metadata survive in the covered area.
+- **A failed check is not one tap away from sharing** (0.8.0): when the
+  cleaned copy fails its own check, Save and Share are locked behind an extra
+  tick box ("keep it anyway") and Save is no longer the main button.
 - **Honest credentials:** we separate "intact" from "trusted", state that no
   trust list is bundled, and never say "real" or "fake".
 

@@ -129,3 +129,29 @@ export function redactImage(img: RgbaImage, rects: readonly Rect[], style: Redac
     else pixelateRegion(img, r, defaultBlockSize(r), random);
   }
 }
+
+/** A box the person drew or the face finder found, as the editor keeps it. */
+export interface EditorBox extends Rect {
+  /** Found automatically by the face finder. */
+  auto: boolean;
+}
+
+/** A box to cover; `solid` forces a solid box whatever style was chosen. */
+export interface CoverBox extends Rect {
+  solid?: boolean;
+}
+
+/**
+ * The boxes to cover. Faces found automatically are always covered with a
+ * solid box, whatever style was chosen: a pixelated face can sometimes be
+ * recognised again, and the person did not draw that box themselves
+ * (README "Why boxes and not blur?", THREAT_MODEL).
+ */
+export function coverBoxes(boxes: readonly EditorBox[]): CoverBox[] {
+  return boxes.map((b) => ({ x: b.x, y: b.y, width: b.width, height: b.height, solid: b.auto }));
+}
+
+/** The style used for one box: solid boxes are always filled. */
+export function styleForBox(box: CoverBox, chosen: RedactStyle): RedactStyle {
+  return box.solid ? 'fill' : chosen;
+}

@@ -66,3 +66,30 @@ export function staleCaches(keys: readonly string[], keep: readonly string[]): s
 export function freshRequests(files: readonly string[]): Request[] {
   return files.map((file) => new Request(file, { cache: 'reload' }));
 }
+
+/**
+ * The expected SHA-256 (hex) of one of this build's files, or null for any
+ * other address. The web origin (safetycatch.github.io) is shared with the
+ * scam checker and the website, and Cache Storage belongs to the origin, so a
+ * stored copy is served only while it still has the hash the build recorded.
+ * @param url   request address
+ * @param base  the service worker's own address (its folder is the app's root)
+ * @param table path relative to the app's root -> hex SHA-256
+ */
+export function expectedHash(url: string, base: string, table: Readonly<Record<string, string>>): string | null {
+  try {
+    const u = new URL(url);
+    const root = new URL('./', base);
+    if (u.origin !== root.origin || !u.pathname.startsWith(root.pathname)) return null;
+    let rel = decodeURIComponent(u.pathname.slice(root.pathname.length));
+    if (rel === '') rel = 'index.html';
+    return Object.hasOwn(table, rel) ? (table[rel] as string) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lower-case hex of a digest. */
+export function toHex(digest: ArrayBuffer): string {
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}

@@ -487,6 +487,7 @@ export const appText = {
   save: 'Save',
   share: 'Share',
   shareFailed: 'Sharing did not work. Use Save instead.',
+  keepAnyway: 'This copy still holds what is listed above. Tick this box to save or share it anyway.',
   saved: 'Saved {name}.',
   convert: 'Convert to JPEG and clean',
   convertFailed: 'This browser cannot open this photo type. On iPhone, choose Settings > Camera > Formats > Most Compatible, or share it as JPEG from Photos.',

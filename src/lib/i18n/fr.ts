@@ -322,6 +322,7 @@ export const fr: PhotoCatalog = {
     save: 'Enregistrer',
     share: 'Partager',
     shareFailed: 'Le partage n’a pas fonctionné. Utilisez Enregistrer.',
+    keepAnyway: 'Cette copie contient encore ce qui est indiqué ci-dessus. Cochez cette case pour l’enregistrer ou la partager quand même.',
     saved: '{name} enregistré.',
     convert: 'Convertir en JPEG et nettoyer',
     convertFailed: 'Ce navigateur ne peut pas ouvrir ce type de photo. Sur iPhone, choisissez Réglages > Appareil photo > Formats > Le plus compatible, ou partagez-la en JPEG depuis Photos.',

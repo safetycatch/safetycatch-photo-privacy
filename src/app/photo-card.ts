@@ -399,6 +399,9 @@ function videoCard(
   return card;
 }
 
+/** Blob URLs of cleaned copies (as opposed to the original photo's preview, which stays). */
+const resultUrls = new Set<string>();
+
 function showResult(result: HTMLElement, file: File, note: string, ok: boolean, problems: string[], notes: string[], urls: string[], image = true): void {
   clear(result);
   result.hidden = false;
@@ -406,9 +409,12 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
   for (const p of problems) status.append(h('p', { text: p }));
   for (const n of notes) status.append(h('p', { class: 'help', text: n }));
   if (ok && image) status.append(h('p', { class: 'help', text: visibleContentNote }));
+  // A copy that failed the check (a video that still has a location track, for example) is not
+  // offered like a clean one: Save and Share are plain buttons and stay locked until the person
+  // ticks that they know what is left (round 5, APP-F7).
   const saveBtn = h('button', {
     type: 'button',
-    class: 'button primary',
+    class: ok ? 'button primary' : 'button',
     text: appText.save,
     onclick: () => {
       saveBlob(file, file.name);
@@ -427,19 +433,41 @@ function showResult(result: HTMLElement, file: File, note: string, ok: boolean, 
         },
       })
     : null;
+  let confirm: HTMLElement | null = null;
+  if (!ok) {
+    const box = h('input', { type: 'checkbox', class: 'keep-anyway-box' }) as HTMLInputElement;
+    const lock = (locked: boolean): void => {
+      saveBtn.disabled = locked;
+      if (shareBtn) shareBtn.disabled = locked;
+    };
+    lock(true);
+    box.addEventListener('change', () => lock(!box.checked));
+    confirm = h('label', { class: 'check keep-anyway' }, box, ` ${appText.keepAnyway}`);
+  }
   result.append(
     h('h3', { text: appText.resultHeading }),
     ...(image ? [resultImage(file, urls)] : []),
     h('p', { class: 'file-meta' }, ...isoJoin([file.name, formatBytes(file.size)])),
     h('p', { text: note }),
     status,
+    ...(confirm ? [confirm] : []),
     h('div', { class: 'toolbar' }, saveBtn, shareBtn),
   );
 }
 
 function resultImage(file: File, urls: string[]): HTMLElement {
+  // Only the newest cleaned copy is shown: free the earlier ones now instead of when the card is
+  // removed, so cleaning a large photo again and again does not keep every copy in memory (APP-F15).
+  for (let i = urls.length - 1; i >= 0; i--) {
+    const old = urls[i] as string;
+    if (!resultUrls.has(old)) continue;
+    URL.revokeObjectURL(old);
+    resultUrls.delete(old);
+    urls.splice(i, 1);
+  }
   const url = URL.createObjectURL(file);
   urls.push(url);
+  resultUrls.add(url);
   const img = h('img', { class: 'result-image', src: url, alt: appText.resultHeading });
   // Not every browser can draw every type it can clean (HEIC outside Safari): then there is no preview.
   img.addEventListener('error', () => img.remove());

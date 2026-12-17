@@ -213,6 +213,11 @@ async function main(): Promise<void> {
     return hash.digest('hex').slice(0, 12);
   };
   const version = `${VERSION}-${await digest(files)}`;
+  // SHA-256 of every file the service worker may store: the origin is shared
+  // with the scam checker and the website, so a stored copy that no longer
+  // matches is not served (round 5, APP-F1).
+  const fileHashes: Record<string, string> = {};
+  for (const f of files) fileHashes[f] = createHash('sha256').update(await readFile(path.join(APP, f))).digest('hex');
   const addOns = {
     faces: { version: await digest(addOnFiles.faces), files: addOnFiles.faces.map((f) => `./${f}`) },
     c2pa: { version: await digest(addOnFiles.c2pa), files: addOnFiles.c2pa.map((f) => `./${f}`) },
@@ -229,6 +234,7 @@ async function main(): Promise<void> {
       __AG_VERSION__: JSON.stringify(version),
       __AG_CORE__: JSON.stringify(core.map((f) => `./${f}`)),
       __AG_ADDONS__: JSON.stringify(addOns),
+      __AG_HASHES__: JSON.stringify(fileHashes),
     },
     logLevel: 'warning',
   });

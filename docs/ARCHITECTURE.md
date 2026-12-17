@@ -168,8 +168,8 @@ regardless; the smoke test asserts that no request leaves the app's origin.
 - `index.html` is a template filled from the message catalog at build time;
   the CSP is defined once in `src/app/csp.ts` and used for the `<meta>` tag,
   `_headers` and the dev server.
-- Code-split bundle: the core app is about 0.14 MB (9 files, about 53 KiB
-  with Brotli). Two add-ons load on demand: the face finder (MediaPipe chunk,
+- Code-split bundle: the core app is about 0.45 MiB (16 files, about 128 KiB
+  gzip; measured for 0.8.0), most of it the seven translated language files. Two add-ons load on demand: the face finder (MediaPipe chunk,
   loader script, WebAssembly and BlazeFace model, about 15 MB) and the C2PA
   checker (chunk and WebAssembly, about 9 MB). See
   [PERFORMANCE.md](PERFORMANCE.md) for measured sizes.

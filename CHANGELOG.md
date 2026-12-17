@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
+### Changed
+
+- **A copy that fails its own check is not one tap away from sharing** (APP-F7). Save and Share stay locked until you tick the box "This copy still holds what is listed above. Tick this box to save or share it anyway.", and Save is no longer the main button. The new sentence is machine-translated in the seven other languages.
+- **The service worker no longer trusts its stored copies** (APP-F1). The published copy shares its web address (`safetycatch.github.io`) with the other SafetyCatch apps, so another page there could change this app's cache. The build now records the SHA-256 of every file; a stored file is served only if it matches, otherwise it is deleted and downloaded again. THREAT_MODEL.md describes what is still shared and that real separation needs a separate web address per app.
+- **Faces found automatically are always covered with a solid box**, now enforced in one tested function (`coverBoxes` in `src/lib/redact.ts`) used by the editor (APP-F12).
+- **Old pictures are released from memory**: making a new copy revokes the previous copy's picture address (APP-F15).
+- Sizes in README, ARCHITECTURE and the service worker comment corrected: the stored core app is about 0.45 MiB (16 files) since the languages were added in 0.6.0, not 0.15 MB (APP-F11).
+- SECURITY.md names 0.8.x as the supported line (it still named 0.1.x); CONTRIBUTING says `pnpm add --save-exact`.
+
+### Added
+
+- `scripts/check-docs.ts`, run by `pnpm run check` and therefore in CI: the version has a CHANGELOG heading, SECURITY.md names the supported line, and every repo-relative link in the Markdown files resolves.
+- `AGENTS.md` with the exact commands and rules for coding agents.
+- Checked: 225 unit tests, 54 smoke checks in Chrome (local build), docs check, knip. Locally the frame test is refused by the frame-ancestors header; against the published copy (no headers) the script check must refuse it.
+- Tests: the solid box for found faces, the hash checks, the new string in every language. Smoke test: the app refuses to run inside another page, an automatically found face stays solid black when pixelate is chosen, and a video copy that fails its check locks Save and Share until the box is ticked.
+
 ## [0.7.1] - 2026-12-17
 
 ### Changed

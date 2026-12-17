@@ -3,7 +3,7 @@
 // "Add box", arrow keys to move, Shift + arrow keys to resize, Delete to
 // remove. A list of buttons mirrors the boxes for screen-reader users.
 
-import type { CoverBox } from './image-io.ts';
+import { type CoverBox, coverBoxes } from '../lib/redact.ts';
 import { appText, fmt } from '../lib/messages.ts';
 import {
   MIN_BOX,
@@ -127,7 +127,7 @@ export class RedactionEditor {
 
   /** The boxes to cover. `solid` marks faces found automatically: those are never pixelated. */
   getBoxes(): CoverBox[] {
-    return this.boxes.map((b) => ({ x: b.x, y: b.y, width: b.width, height: b.height, solid: b.auto }));
+    return coverBoxes(this.boxes);
   }
 
   getStyle(): RedactStyle {

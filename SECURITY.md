@@ -25,7 +25,7 @@ you prefer otherwise.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes (current) |
+| 0.8.x | Yes (current) |
 
 Only the latest release receives fixes.
 

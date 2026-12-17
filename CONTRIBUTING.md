@@ -60,7 +60,7 @@ docs/         architecture and design notes
   `document.write` (a test enforces this).
 - **Dependencies:** avoid new runtime dependencies. If one is truly needed it
   must be pure JS/WASM, permissively licensed (MIT, BSD, ISC, Apache-2.0,
-  CC0), maintained, pinned with `npm install --save-exact`, justified in the
+  CC0), maintained, pinned with `pnpm add --save-exact`, justified in the
   README "Dependencies" table, recorded in NOTICE, and `pnpm audit --prod`
   must be clean. No non-commercial models or data.
 - **Tests:** add tests with every change. Fixtures are generated in

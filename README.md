@@ -163,7 +163,7 @@ right choice for any face you box by hand.
 ### Install it on your phone or computer
 
 The app must be opened once over HTTPS (or `http://localhost`) while online;
-it then stores the app itself (about 0.15 MB) and works **fully offline** from
+it then stores the app itself (about 0.45 MB with all eight languages) and works **fully offline** from
 then on. Its two large parts are downloaded only if you use them, once, from
 the app's own server, and are then stored for offline use as well: the face
 finder (about 15 MB, the first time you tap *Find faces automatically*) and
@@ -292,7 +292,8 @@ no analytics, no accounts and no remote code.
 
 Permissions: none (no camera, microphone or location access). The only thing
 the app stores for itself is your language choice (a two-letter code in the
-browser's local storage).
+browser's local storage). The published copy shares its web address with the
+other SafetyCatch apps; see "Trust boundaries" in [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Limitations
 
@@ -374,7 +375,7 @@ pnpm install --frozen-lockfile
 pnpm run typecheck   # tsc (app/CLI/lib and the service worker)
 pnpm test            # node --test on TypeScript (no build needed)
 pnpm run build       # dist/app + dist/cli
-pnpm run check       # all three; must pass before a change is done
+pnpm run check       # typecheck, tests, docs check (scripts/check-docs.ts), build; must pass before a change is done
 pnpm run serve       # try the built app at http://localhost:8080
 pnpm run smoke       # optional: end-to-end test in headless Chrome/Edge (needs a browser; set CHROME_PATH if not found)
 pnpm run knip        # optional: unused files, exports and dependencies (Knip via pnpm dlx; also runs in CI on Linux)
@@ -392,7 +393,7 @@ a throwaway certificate. No real photos, no real people. See
 
 Project files: [ROADMAP](ROADMAP.md) · [THREAT_MODEL](THREAT_MODEL.md) ·
 [SECURITY](SECURITY.md) · [CHANGELOG](CHANGELOG.md) ·
-[CODE_OF_CONDUCT](CODE_OF_CONDUCT.md).
+[CODE_OF_CONDUCT](CODE_OF_CONDUCT.md) · [AGENTS](AGENTS.md) (for coding agents).
 
 ## License
 

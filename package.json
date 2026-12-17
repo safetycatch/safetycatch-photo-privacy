@@ -1,6 +1,6 @@
 {
   "name": "safetycatch-photo-privacy",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "SafetyCatch Photo: see what your photos reveal, remove hidden information, and hide faces before sharing. Works offline.",
   "license": "Apache-2.0",
   "private": true,
@@ -21,7 +21,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.sw.json",
     "test": "node --test \"test/**/*.test.ts\"",
     "build": "node scripts/build.ts",
-    "check": "node --run typecheck && node --run test && node --run build",
+    "docs": "node scripts/check-docs.ts",
+    "check": "node --run typecheck && node --run test && node --run docs && node --run build",
     "knip": "node scripts/knip.ts",
     "serve": "node scripts/serve.ts",
     "smoke": "node scripts/smoke-browser.ts",

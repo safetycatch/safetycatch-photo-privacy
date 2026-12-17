@@ -322,6 +322,7 @@ export const hi: PhotoCatalog = {
     save: 'सेव करें',
     share: 'शेयर करें',
     shareFailed: 'शेयर नहीं हो सका। इसके बजाय सेव करें।',
+    keepAnyway: 'इस कॉपी में अब भी ऊपर लिखी चीज़ें हैं। फिर भी सेव या शेयर करने के लिए यह बॉक्स चुनें।',
     saved: '{name} सेव हो गई।',
     convert: 'JPEG में बदलें और साफ़ करें',
     convertFailed: 'यह ब्राउज़र इस तरह की फ़ोटो नहीं खोल सकता। iPhone पर Settings > Camera > Formats > Most Compatible चुनें, या Photos से JPEG के रूप में शेयर करें।',

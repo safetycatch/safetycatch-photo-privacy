@@ -322,6 +322,7 @@ export const id: PhotoCatalog = {
     save: 'Simpan',
     share: 'Bagikan',
     shareFailed: 'Berbagi tidak berhasil. Gunakan Simpan.',
+    keepAnyway: 'Salinan ini masih memuat hal yang tercantum di atas. Centang kotak ini untuk tetap menyimpan atau membagikannya.',
     saved: '{name} disimpan.',
     convert: 'Ubah ke JPEG dan bersihkan',
     convertFailed: 'Peramban ini tidak bisa membuka jenis foto ini. Di iPhone, pilih Pengaturan > Kamera > Format > Paling Kompatibel, atau bagikan sebagai JPEG dari Foto.',
