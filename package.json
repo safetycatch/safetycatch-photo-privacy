@@ -39,7 +39,7 @@
   ],
   "dependencies": {
     "@contentauth/c2pa-wasm": "0.15.2",
-    "@mediapipe/tasks-vision": "1.2.3"
+    "@mediapipe/tasks-vision": "1.5.0"
   },
   "devDependencies": {
     "@types/node": "24.19.4",
