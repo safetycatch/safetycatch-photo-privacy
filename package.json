@@ -38,7 +38,7 @@
     "pwa"
   ],
   "dependencies": {
-    "@contentauth/c2pa-wasm": "0.15.2",
+    "@contentauth/c2pa-wasm": "0.15.5",
     "@mediapipe/tasks-vision": "1.2.3"
   },
   "devDependencies": {
